@@ -5,33 +5,34 @@
 
 ## 0. Last Updated
 
-- **Date:** YYYY-MM-DD
-- **By:** `<ROLE>` (`<initials or agent ID>`)
-- **Reason:** `<Daily Close-Out | ADR | Phase-Transition | Manual>`
+- **Date:** 2026-04-29
+- **By:** `00_ARCHITECT` (`claude-sonnet-4-6`)
+- **Reason:** Phase-Transition — Phase 1 frozen, Phase 2 begins
 
 ## 1. Project Snapshot
 
 | Field | Value |
 |---|---|
-| **Phase** | `Phase 1 (Spec)` / `Phase 2 (UI)` / `Phase 3 (Backend)` / `Phase 4 (Integrate)` / `Phase 5 (Harden)` |
-| **Phase tag** | `phase1-spec-frozen` set? yes/no |
-| **Current sprint** | `Sprint X (start – end)` or `N/A` |
-| **North-Star status** | Two-sentence goal picture green/red, path: `specs/north_star.md` |
-| **Quality Gate (SonarQube)** | `PASS` / `ERROR` / `N/A` |
-| **CI status (main)** | `green` / `red` / `N/A` |
-| **Coverage backend / frontend** | `XX%` / `YY%` |
+| **Phase** | `Phase 2 (UI)` |
+| **Phase tag** | `phase1-spec-frozen @ e3860af7` ✅ |
+| **Current sprint** | `N/A` |
+| **North-Star status** | ✅ green — `specs/north_star.md` |
+| **Quality Gate (SonarQube)** | `N/A` |
+| **CI status (main)** | `N/A` |
+| **Coverage backend / frontend** | `N/A` / `N/A` |
 
 ## 2. Active WIP (Work in Progress)
 
 | Task / Branch | Role(s) | Status | Blocker |
 |---|---|---|---|
-| `feature/…` | `BACKEND` + `TEST_DEV` | Plan / Implementation / Review | — |
-| `refactor/…` | `JANITOR` | Pinning tests / Refactor / Metric delta | — |
+| Phase 2 kickoff: v0-ready UI package | `13_DESIGN_TRANSLATOR` | Not started | — |
+| Add `POST /offers/{id}/approve-discount` + `reject-discount` to OpenAPI | `00_ARCHITECT` | Not started | — |
 
 ## 3. Recent Decisions (Top 5 ADRs)
 
 Chronologically descending, pointer to `memory/decisions.md`.
 
+- **ADR-0005** — Phase 1 (Spec) Frozen — Sales Configurator App — `2026-04-29` — `accepted`
 - **ADR-0004** — project skills layer (`.cursor/skills/*`) as third agent-guidance tier — `2026-04-24` — `accepted`
 - **ADR-0003** — rolling weekly as phase 2 of the daily (no fixed day) + `14_CHIEF_OF_STAFF` role + shadow-mode default — `2026-04-24` — `accepted`
 - **ADR-0002** — Law 9 (complexity budget) + `.cursor/rules/*.mdc` enforcement — `2026-04-24` — `accepted`
@@ -48,17 +49,22 @@ Chronologically descending, pointer to `memory/decisions.md`.
 
 - [ ] Question — addressee (`ROLE`) — deadline — context/link
 
-## 6. Phase Artifacts (Phase 1 Checklist)
+## 6. Phase Artifacts
 
-As long as phase 1 is active — green/red:
+<details>
+<summary>Phase 1 (Spec) — FROZEN ✅ — tag <code>phase1-spec-frozen @ e3860af7</code> — signed off 2026-04-29</summary>
 
-- [ ] `specs/north_star.md`
-- [ ] `research/sources.md` (≥ 5 entries, internal/external)
-- [ ] `research/findings.md` (3 sections, evidence anchors)
-- [ ] `specs/glossary.md` (Mermaid context map + 10–15 terms)
-- [ ] `specs/prd.md` (scope, out-of-scope, 3 core flows, ≥3 open questions)
-- [ ] `specs/openapi.yaml` (Spectral green)
-- [ ] `specs/acceptance/core.feature` (happy + negative)
+- [x] `specs/north_star.md`
+- [x] `research/sources.md` (10 entries)
+- [x] `research/findings.md` (3 sections, evidence anchors [F1.1]–[F3.10])
+- [x] `specs/glossary.md` (Mermaid 3-context map + 15 terms)
+- [x] `specs/prd.md` (scope, out-of-scope, 3 core flows, 5 questions resolved)
+- [x] `specs/openapi.yaml` (Spectral green — 0 errors, 0 warnings)
+- [x] `specs/acceptance/core.feature` (8 scenarios: 2 happy, 6 negative/edge)
+
+</details>
+
+**Phase 2 (UI) Artifacts** — checklist TBD by `13_DESIGN_TRANSLATOR`
 
 ## 7. Cadence State (Meta)
 

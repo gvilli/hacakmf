@@ -1,0 +1,18 @@
+- id: "phase1-frozen-160a490"
+  from: "00_ARCHITECT"
+  to: "ALL"
+  type: "PHASE_TRANSITION"
+  date: "2026-04-29"
+  payload:
+    from_phase: "Phase 1 (Spec)"
+    to_phase: "Phase 2 (UI)"
+    adr: "ADR-0005"
+    commit: "160a490"
+    tag: "phase1-spec-frozen"
+    sha: "e3860af7b13a5898cd1e84759684dd07e187e578"
+    signoff: "specs/SIGNOFF.md"
+    start_artifacts: "v0-ready package by 13_DESIGN_TRANSLATOR"
+    open_follow_ups:
+      - "Add POST /offers/{offerId}/approve-discount to openapi.yaml (00_ARCHITECT)"
+      - "Add POST /offers/{offerId}/reject-discount to openapi.yaml (00_ARCHITECT)"
+  status: "PENDING"
