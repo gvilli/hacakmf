@@ -1,0 +1,1856 @@
+openapi: 3.1.0
+
+info:
+  title: Sales Configurator API
+  version: 0.1.0
+  description: |-
+    REST API for the Vero Project Sales Configurator app.
+
+    **Authentication is explicitly out of scope for Phase 1.** All endpoints
+    are unauthenticated. Access control will be added in a future phase once
+    the authentication model is decided (see research/findings.md [F3.5]).
+
+    Terminology follows specs/glossary.md. Error responses use
+    RFC 7807 Problem Details (application/problem+json).
+  contact:
+    name: Vero Project S.p.A.
+    email: matteo.freddi@veroproject.it
+
+servers:
+  - url: /api/v1
+    description: Local / development base path
+
+# Auth is out of scope — spectral:oas oas3-operation-security-defined would
+# warn on every operation. The global empty array suppresses it uniformly
+# rather than repeating the justification on each endpoint.
+security: []
+
+tags:
+  - name: catalogue
+    description: Manage the Product Family, Module, and Dependency Rule catalogue.
+  - name: offers
+    description: Create and manage Offers and their Line Items.
+  - name: orders
+    description: Read confirmed Orders, download PDF Documents, and resend Manager Notifications.
+
+components:
+
+  schemas:
+
+    MarketType:
+      type: string
+      description: Fixed enumeration of customer industry verticals (see findings.md [F3.9]).
+      enum:
+        - STAMPISTA
+        - PRODUZIONE_SERIE
+        - LAMIERA
+        - OTHER
+      example: STAMPISTA
+
+    CustomerHeader:
+      type: object
+      description: Customer identification and context captured per Offer.
+      required:
+        - companyName
+        - address
+        - city
+        - contactName
+        - email
+        - installationDate
+        - marketType
+      properties:
+        companyName:
+          type: string
+          description: Legal company name of the customer.
+          example: Gallicchio Stampi Srl
+        address:
+          type: string
+          description: Street address.
+          example: Strada del Francese, 97
+        city:
+          type: string
+          description: City.
+          example: Torino
+        contactName:
+          type: string
+          description: Primary contact person at the customer.
+          example: Francesco Gallicchio
+        phone:
+          type: string
+          description: Contact phone number.
+          example: "+39 011 1234567"
+        email:
+          type: string
+          format: email
+          description: Contact email address.
+          example: info@gallicchio.it
+        installationDate:
+          type: string
+          format: date
+          description: Planned installation date; used for Maintenance pro-ration to 31 December.
+          example: "2025-06-01"
+        marketType:
+          $ref: '#/components/schemas/MarketType'
+        notes:
+          type: string
+          description: Free-text commercial notes.
+          example: Cliente storico
+
+    ProductFamily:
+      type: object
+      description: >-
+        Top-level grouping of sellable software (WORKPLAN Solutions, Workxplore 3D,
+        Quick Monitor). See glossary.md — ProductFamily.
+      required:
+        - id
+        - code
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier.
+          example: a0000001-0000-4000-8000-000000000001
+        code:
+          type: string
+          description: Short mnemonic code used in offer documents.
+          example: WORKPLAN_SOLUTIONS
+        name:
+          type: string
+          description: Human-readable display name.
+          example: WORKPLAN Solutions
+        description:
+          type: string
+          description: Marketing description.
+
+    ProductFamilyRequest:
+      type: object
+      description: Request body for creating or updating a ProductFamily.
+      required:
+        - code
+        - name
+      properties:
+        code:
+          type: string
+          description: Short mnemonic code.
+          example: WORKPLAN_SOLUTIONS
+        name:
+          type: string
+          description: Human-readable display name.
+          example: WORKPLAN Solutions
+        description:
+          type: string
+          description: Marketing description.
+
+    Module:
+      type: object
+      description: >-
+        Optional, activatable feature sold as an add-on within a ProductFamily.
+        See glossary.md — Module.
+      required:
+        - id
+        - code
+        - name
+        - listPrice
+        - productFamilyId
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier.
+          example: b0000001-0000-4000-8000-000000000001
+        code:
+          type: string
+          description: Product code as used on quotes (e.g. WPL-SM).
+          example: WPL-SM
+        name:
+          type: string
+          description: Human-readable name.
+          example: Gestione Magazzino
+        listPrice:
+          type: number
+          minimum: 0
+          description: >-
+            Internal reference price in EUR before discount (Listino Italia).
+            Never shown on the customer-facing PDF. See glossary.md — List Price.
+          example: 2600.00
+        productFamilyId:
+          type: string
+          format: uuid
+          description: Identifier of the owning ProductFamily.
+          example: a0000001-0000-4000-8000-000000000001
+        description:
+          type: string
+          description: Technical module description.
+
+    ModuleRequest:
+      type: object
+      description: Request body for creating or updating a Module.
+      required:
+        - code
+        - name
+        - listPrice
+        - productFamilyId
+      properties:
+        code:
+          type: string
+          description: Product code.
+          example: WPL-SM
+        name:
+          type: string
+          description: Human-readable name.
+          example: Gestione Magazzino
+        listPrice:
+          type: number
+          minimum: 0
+          description: List price in EUR.
+          example: 2600.00
+        productFamilyId:
+          type: string
+          format: uuid
+          description: Identifier of the owning ProductFamily.
+        description:
+          type: string
+          description: Technical module description.
+
+    DependencyRuleType:
+      type: string
+      description: Semantics of a DependencyRule constraint.
+      enum:
+        - REQUIRES
+        - RECOMMENDS
+        - EXCLUDES
+      example: REQUIRES
+
+    DependencyRule:
+      type: object
+      description: >-
+        Constraint between Modules or keyed to a MarketType, enforced by
+        the Configuration engine. See glossary.md — DependencyRule.
+      required:
+        - id
+        - ruleType
+        - triggerModuleId
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier.
+          example: c0000001-0000-4000-8000-000000000001
+        ruleType:
+          $ref: '#/components/schemas/DependencyRuleType'
+        triggerModuleId:
+          type: string
+          format: uuid
+          description: Module whose selection activates this rule.
+          example: b0000001-0000-4000-8000-000000000004
+        targetModuleId:
+          type: string
+          format: uuid
+          description: Module that must / must-not be present (omit for market-type-only rules).
+          example: b0000001-0000-4000-8000-000000000007
+        triggerMarketType:
+          $ref: '#/components/schemas/MarketType'
+        description:
+          type: string
+          description: Human-readable explanation of the rule.
+          example: WPL-BOM must always be proposed to stampisti customers.
+
+    DependencyRuleRequest:
+      type: object
+      description: Request body for creating or updating a DependencyRule.
+      required:
+        - ruleType
+        - triggerModuleId
+      properties:
+        ruleType:
+          $ref: '#/components/schemas/DependencyRuleType'
+        triggerModuleId:
+          type: string
+          format: uuid
+          description: Module whose selection activates this rule.
+        targetModuleId:
+          type: string
+          format: uuid
+          description: Target Module for REQUIRES / EXCLUDES rules.
+        triggerMarketType:
+          $ref: '#/components/schemas/MarketType'
+        description:
+          type: string
+          description: Human-readable explanation of the rule.
+
+    ValidationViolation:
+      type: object
+      description: A single DependencyRule violation surfaced during Offer validation.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: >-
+            Stable machine-readable error code.
+            Format: config.dependency.<rule-type> (e.g. config.dependency.requires).
+          example: config.dependency.requires
+        message:
+          type: string
+          description: Human-readable description of the violation for display to the rep.
+          example: "Module WPL-BOM is required for Market Type STAMPISTA."
+        ruleId:
+          type: string
+          format: uuid
+          description: Identifier of the violated DependencyRule.
+          example: c0000001-0000-4000-8000-000000000001
+        affectedModuleIds:
+          type: array
+          description: Identifiers of Modules involved in the violation.
+          items:
+            type: string
+            format: uuid
+
+    LineItem:
+      type: object
+      description: >-
+        A Module instance inside a specific Offer, with quantity and computed
+        price. See glossary.md — LineItem.
+      required:
+        - id
+        - moduleId
+        - moduleCode
+        - moduleName
+        - quantity
+        - listPrice
+        - lineTotal
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier, scoped to the containing Offer.
+          example: d0000001-0000-4000-8000-000000000001
+        moduleId:
+          type: string
+          format: uuid
+          description: Identifier of the catalogue Module.
+          example: b0000001-0000-4000-8000-000000000003
+        moduleCode:
+          type: string
+          description: Denormalised Module code for display.
+          example: WPL-ESS
+        moduleName:
+          type: string
+          description: Denormalised Module name for display.
+          example: Server con MySQL Database
+        quantity:
+          type: integer
+          minimum: 0
+          description: Units selected. 0 = inactive line (not shown on PDF).
+          example: 1
+        listPrice:
+          type: number
+          minimum: 0
+          description: List price per unit at the time of selection (snapshot).
+          example: 6050.00
+        lineTotal:
+          type: number
+          minimum: 0
+          description: listPrice × quantity.
+          example: 6050.00
+
+    LineItemRequest:
+      type: object
+      description: Request body for adding or updating a LineItem in an Offer.
+      required:
+        - moduleId
+        - quantity
+      properties:
+        moduleId:
+          type: string
+          format: uuid
+          description: Module to add or update.
+        quantity:
+          type: integer
+          minimum: 0
+          description: Number of units. Set to 0 to deactivate without removing.
+          example: 1
+
+    OfferStatus:
+      type: string
+      description: Lifecycle state of an Offer.
+      enum:
+        - DRAFT
+        - PENDING_APPROVAL
+        - CONFIRMED
+      example: DRAFT
+
+    Offer:
+      type: object
+      description: >-
+        In-progress, mutable quote assembled by a sales rep. Becomes an Order
+        on confirmation. See glossary.md — Offer.
+      required:
+        - id
+        - offerCode
+        - status
+        - customerHeader
+        - lineItems
+        - discountPct
+        - endUserPrice
+        - maintenanceAmount
+        - maintenanceMonths
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier.
+          example: 550e8400-e29b-41d4-a716-446655440001
+        offerCode:
+          type: string
+          description: >-
+            Auto-generated offer code (format PREFIX-YYYY-WP-NNN).
+            See findings.md [F3.10].
+          example: AP-2025-WP-042
+        status:
+          $ref: '#/components/schemas/OfferStatus'
+        customerHeader:
+          $ref: '#/components/schemas/CustomerHeader'
+        lineItems:
+          type: array
+          description: Active Line Items in this Offer.
+          items:
+            $ref: '#/components/schemas/LineItem'
+        discountPct:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: >-
+            Discount percentage applied to the End-user Price. Values strictly
+            below the configured threshold (default 5%) confirm immediately;
+            values at or above require manager authorisation (see findings.md [F3.8]).
+          example: 3.5
+        endUserPrice:
+          type: number
+          minimum: 0
+          description: Total price after discount (Valore Enduser). See glossary.md — End-user Price.
+          example: 18720.50
+        maintenanceAmount:
+          type: number
+          minimum: 0
+          description: >-
+            Annual maintenance fee: 18% of total List Price, pro-rated from
+            installation month to 31 December. See glossary.md — Maintenance.
+          example: 2505.60
+        maintenanceMonths:
+          type: integer
+          minimum: 0
+          maximum: 12
+          description: Number of months used for maintenance pro-ration.
+          example: 7
+        validationViolations:
+          type: array
+          description: DependencyRule violations present at last validation. Empty when Offer is valid.
+          items:
+            $ref: '#/components/schemas/ValidationViolation'
+        createdAt:
+          type: string
+          format: date-time
+          description: ISO-8601 creation timestamp.
+          example: "2025-04-29T09:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: ISO-8601 last-modification timestamp.
+          example: "2025-04-29T09:15:00Z"
+
+    OfferRequest:
+      type: object
+      description: Request body for creating a new Offer. offerCode is auto-generated by the server.
+      required:
+        - customerHeader
+      properties:
+        customerHeader:
+          $ref: '#/components/schemas/CustomerHeader'
+        discountPct:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Initial discount percentage (defaults to 0 if omitted).
+          example: 0
+
+    OfferUpdateRequest:
+      type: object
+      description: Request body for updating an Offer's Customer Header or Discount.
+      properties:
+        customerHeader:
+          $ref: '#/components/schemas/CustomerHeader'
+        discountPct:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Updated discount percentage.
+          example: 3.5
+
+    OrderStatus:
+      type: string
+      description: Lifecycle state of a confirmed Order.
+      enum:
+        - CONFIRMED
+        - PDF_GENERATED
+        - NOTIFIED
+      example: NOTIFIED
+
+    Order:
+      type: object
+      description: >-
+        Immutable, confirmed snapshot of an Offer. Created when the rep confirms
+        an Offer. See glossary.md — Order.
+      required:
+        - id
+        - orderCode
+        - offerId
+        - status
+        - customerHeader
+        - lineItems
+        - endUserPrice
+        - maintenanceAmount
+        - confirmedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Stable identifier.
+          example: e0000001-0000-4000-8000-000000000001
+        orderCode:
+          type: string
+          description: Offer code carried over from the source Offer.
+          example: AP-2025-WP-042
+        offerId:
+          type: string
+          format: uuid
+          description: Identifier of the source Offer.
+          example: 550e8400-e29b-41d4-a716-446655440001
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        customerHeader:
+          $ref: '#/components/schemas/CustomerHeader'
+        lineItems:
+          type: array
+          description: Immutable snapshot of Line Items at confirmation time.
+          items:
+            $ref: '#/components/schemas/LineItem'
+        endUserPrice:
+          type: number
+          minimum: 0
+          description: Final End-user Price at confirmation.
+          example: 18720.50
+        maintenanceAmount:
+          type: number
+          minimum: 0
+          description: Maintenance amount at confirmation.
+          example: 2505.60
+        pdfUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+          description: URL of the generated PDF Document. Null until status is PDF_GENERATED.
+          example: "https://configurator.veroproject.it/pdfs/AP-2025-WP-042.pdf"
+        notifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Timestamp of the last Manager Notification. Null if not yet sent.
+          example: "2025-04-29T09:31:00Z"
+        confirmedAt:
+          type: string
+          format: date-time
+          description: ISO-8601 confirmation timestamp.
+          example: "2025-04-29T09:30:00Z"
+
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details returned on all error responses.
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI identifying the problem type.
+          example: "https://configurator.veroproject.it/problems/validation-error"
+        title:
+          type: string
+          description: Short human-readable summary.
+          example: Validation Error
+        status:
+          type: integer
+          description: HTTP status code.
+          example: 422
+        detail:
+          type: string
+          description: Human-readable explanation of this specific occurrence.
+          example: "Offer cannot be confirmed: 1 dependency rule violation found."
+        instance:
+          type: string
+          format: uri
+          description: URI-reference of the specific occurrence (may be relative).
+        violations:
+          type: array
+          description: DependencyRule violations present on 422 responses from /validate and /confirm.
+          items:
+            $ref: '#/components/schemas/ValidationViolation'
+
+  responses:
+
+    400BadRequest:
+      description: Bad request — malformed body or invalid parameter value.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            malformedBody:
+              summary: Required field missing
+              value:
+                type: "https://configurator.veroproject.it/problems/bad-request"
+                title: Bad Request
+                status: 400
+                detail: "Required field 'customerHeader.email' is missing."
+
+    404NotFound:
+      description: Not found — the requested resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            notFound:
+              summary: Resource not found
+              value:
+                type: "https://configurator.veroproject.it/problems/not-found"
+                title: Not Found
+                status: 404
+                detail: "Offer '550e8400-e29b-41d4-a716-446655440099' not found."
+
+    422UnprocessableEntity:
+      description: Unprocessable entity — well-formed request with semantic errors (e.g. DependencyRule violations).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            dependencyViolation:
+              summary: DependencyRule violation blocks confirmation
+              value:
+                type: "https://configurator.veroproject.it/problems/validation-error"
+                title: Validation Error
+                status: 422
+                detail: "Offer cannot be confirmed: 1 dependency rule violation found."
+                instance: "https://configurator.veroproject.it/api/v1/offers/550e8400-e29b-41d4-a716-446655440001/confirm"
+                violations:
+                  - code: config.dependency.requires
+                    message: "Module WPL-BOM is required for Market Type STAMPISTA."
+                    ruleId: c0000001-0000-4000-8000-000000000001
+                    affectedModuleIds:
+                      - b0000001-0000-4000-8000-000000000004
+
+paths:
+
+  # ── Catalogue: Product Families ────────────────────────────────────────────
+
+  /product-families:
+    get:
+      operationId: listProductFamilies
+      summary: List all Product Families
+      tags: [catalogue]
+      description: Returns the full catalogue of Product Families.
+      responses:
+        "200":
+          description: Array of Product Families.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductFamily'
+              examples:
+                list:
+                  summary: Three product families
+                  value:
+                    - id: a0000001-0000-4000-8000-000000000001
+                      code: WORKPLAN_SOLUTIONS
+                      name: WORKPLAN Solutions
+                    - id: a0000001-0000-4000-8000-000000000002
+                      code: WORKXPLORE_3D
+                      name: Workxplore 3D
+                    - id: a0000001-0000-4000-8000-000000000003
+                      code: QUICK_MONITOR
+                      name: Quick Monitor
+
+    post:
+      operationId: createProductFamily
+      summary: Create a Product Family
+      tags: [catalogue]
+      description: Adds a new Product Family to the catalogue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductFamilyRequest'
+            examples:
+              create:
+                summary: Add WORKPLAN Solutions
+                value:
+                  code: WORKPLAN_SOLUTIONS
+                  name: WORKPLAN Solutions
+                  description: Manufacturing ERP for mold & die shops.
+      responses:
+        "201":
+          description: Product Family created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductFamily'
+              examples:
+                created:
+                  summary: Created Product Family
+                  value:
+                    id: a0000001-0000-4000-8000-000000000001
+                    code: WORKPLAN_SOLUTIONS
+                    name: WORKPLAN Solutions
+                    description: Manufacturing ERP for mold & die shops.
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  /product-families/{productFamilyId}:
+    parameters:
+      - name: productFamilyId
+        in: path
+        required: true
+        description: Unique identifier of the Product Family.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: getProductFamily
+      summary: Get a Product Family by ID
+      tags: [catalogue]
+      description: Returns a single Product Family by its identifier.
+      responses:
+        "200":
+          description: Product Family found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductFamily'
+              examples:
+                found:
+                  summary: WORKPLAN Solutions
+                  value:
+                    id: a0000001-0000-4000-8000-000000000001
+                    code: WORKPLAN_SOLUTIONS
+                    name: WORKPLAN Solutions
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+    put:
+      operationId: updateProductFamily
+      summary: Update a Product Family
+      tags: [catalogue]
+      description: Replaces the name, code, and description of an existing Product Family.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductFamilyRequest'
+            examples:
+              update:
+                summary: Rename a family
+                value:
+                  code: WORKPLAN_SOLUTIONS
+                  name: WORKPLAN Solutions v2
+      responses:
+        "200":
+          description: Product Family updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductFamily'
+              examples:
+                updated:
+                  summary: Updated Product Family
+                  value:
+                    id: a0000001-0000-4000-8000-000000000001
+                    code: WORKPLAN_SOLUTIONS
+                    name: WORKPLAN Solutions v2
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+    delete:
+      operationId: deleteProductFamily
+      summary: Delete a Product Family
+      tags: [catalogue]
+      description: Permanently removes a Product Family and its associated Modules.
+      responses:
+        "204":
+          description: Product Family deleted.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+  # ── Catalogue: Modules ─────────────────────────────────────────────────────
+
+  /modules:
+    get:
+      operationId: listModules
+      summary: List all Modules
+      tags: [catalogue]
+      description: Returns catalogue Modules. Optionally filter by Product Family.
+      parameters:
+        - name: productFamilyId
+          in: query
+          required: false
+          description: Filter Modules belonging to this Product Family.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Array of Modules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Module'
+              examples:
+                list:
+                  summary: Two add-on modules
+                  value:
+                    - id: b0000001-0000-4000-8000-000000000001
+                      code: WPL-SM
+                      name: Gestione Magazzino
+                      listPrice: 2600.00
+                      productFamilyId: a0000001-0000-4000-8000-000000000001
+                    - id: b0000001-0000-4000-8000-000000000002
+                      code: WPL-SCH
+                      name: Schedulatore
+                      listPrice: 3750.00
+                      productFamilyId: a0000001-0000-4000-8000-000000000001
+
+    post:
+      operationId: createModule
+      summary: Create a Module
+      tags: [catalogue]
+      description: Adds a new Module to the catalogue under the specified Product Family.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleRequest'
+            examples:
+              create:
+                summary: Add Warehouse module
+                value:
+                  code: WPL-SM
+                  name: Gestione Magazzino
+                  listPrice: 2600.00
+                  productFamilyId: a0000001-0000-4000-8000-000000000001
+      responses:
+        "201":
+          description: Module created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Module'
+              examples:
+                created:
+                  summary: Created Module
+                  value:
+                    id: b0000001-0000-4000-8000-000000000001
+                    code: WPL-SM
+                    name: Gestione Magazzino
+                    listPrice: 2600.00
+                    productFamilyId: a0000001-0000-4000-8000-000000000001
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  /modules/{moduleId}:
+    parameters:
+      - name: moduleId
+        in: path
+        required: true
+        description: Unique identifier of the Module.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: getModule
+      summary: Get a Module by ID
+      tags: [catalogue]
+      description: Returns a single Module by its identifier.
+      responses:
+        "200":
+          description: Module found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Module'
+              examples:
+                found:
+                  summary: Warehouse module
+                  value:
+                    id: b0000001-0000-4000-8000-000000000001
+                    code: WPL-SM
+                    name: Gestione Magazzino
+                    listPrice: 2600.00
+                    productFamilyId: a0000001-0000-4000-8000-000000000001
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+    put:
+      operationId: updateModule
+      summary: Update a Module
+      tags: [catalogue]
+      description: Replaces the code, name, list price, and description of an existing Module.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleRequest'
+            examples:
+              update:
+                summary: Update list price
+                value:
+                  code: WPL-SM
+                  name: Gestione Magazzino
+                  listPrice: 2750.00
+                  productFamilyId: a0000001-0000-4000-8000-000000000001
+      responses:
+        "200":
+          description: Module updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Module'
+              examples:
+                updated:
+                  summary: Updated Module
+                  value:
+                    id: b0000001-0000-4000-8000-000000000001
+                    code: WPL-SM
+                    name: Gestione Magazzino
+                    listPrice: 2750.00
+                    productFamilyId: a0000001-0000-4000-8000-000000000001
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+    delete:
+      operationId: deleteModule
+      summary: Delete a Module
+      tags: [catalogue]
+      description: Permanently removes a Module from the catalogue.
+      responses:
+        "204":
+          description: Module deleted.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+  # ── Catalogue: Dependency Rules ────────────────────────────────────────────
+
+  /dependency-rules:
+    get:
+      operationId: listDependencyRules
+      summary: List all Dependency Rules
+      tags: [catalogue]
+      description: Returns all DependencyRules. Filter by triggerModuleId to scope to one Module.
+      parameters:
+        - name: triggerModuleId
+          in: query
+          required: false
+          description: Filter rules triggered by this Module.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Array of DependencyRules.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DependencyRule'
+              examples:
+                list:
+                  summary: One market-type-keyed rule
+                  value:
+                    - id: c0000001-0000-4000-8000-000000000001
+                      ruleType: RECOMMENDS
+                      triggerModuleId: b0000001-0000-4000-8000-000000000004
+                      triggerMarketType: STAMPISTA
+                      description: WPL-BOM must always be proposed to stampisti.
+
+    post:
+      operationId: createDependencyRule
+      summary: Create a Dependency Rule
+      tags: [catalogue]
+      description: Adds a new DependencyRule that the Configuration engine will enforce.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DependencyRuleRequest'
+            examples:
+              create:
+                summary: Fagor always requires VP-INFAG
+                value:
+                  ruleType: REQUIRES
+                  triggerModuleId: b0000001-0000-4000-8000-000000000006
+                  targetModuleId: b0000001-0000-4000-8000-000000000007
+                  description: QM-FAG always requires VP-INFAG installation.
+      responses:
+        "201":
+          description: DependencyRule created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyRule'
+              examples:
+                created:
+                  summary: Created rule
+                  value:
+                    id: c0000001-0000-4000-8000-000000000002
+                    ruleType: REQUIRES
+                    triggerModuleId: b0000001-0000-4000-8000-000000000006
+                    targetModuleId: b0000001-0000-4000-8000-000000000007
+                    description: QM-FAG always requires VP-INFAG installation.
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  /dependency-rules/{ruleId}:
+    parameters:
+      - name: ruleId
+        in: path
+        required: true
+        description: Unique identifier of the DependencyRule.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: getDependencyRule
+      summary: Get a Dependency Rule by ID
+      tags: [catalogue]
+      description: Returns a single DependencyRule by its identifier.
+      responses:
+        "200":
+          description: DependencyRule found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyRule'
+              examples:
+                found:
+                  summary: A REQUIRES rule
+                  value:
+                    id: c0000001-0000-4000-8000-000000000002
+                    ruleType: REQUIRES
+                    triggerModuleId: b0000001-0000-4000-8000-000000000006
+                    targetModuleId: b0000001-0000-4000-8000-000000000007
+                    description: QM-FAG always requires VP-INFAG installation.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+    put:
+      operationId: updateDependencyRule
+      summary: Update a Dependency Rule
+      tags: [catalogue]
+      description: Replaces the type, trigger, target, and description of an existing DependencyRule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DependencyRuleRequest'
+            examples:
+              update:
+                summary: Improve rule description
+                value:
+                  ruleType: REQUIRES
+                  triggerModuleId: b0000001-0000-4000-8000-000000000006
+                  targetModuleId: b0000001-0000-4000-8000-000000000007
+                  description: QM-FAG (Fagor CNC) always requires VP-INFAG installation cost.
+      responses:
+        "200":
+          description: DependencyRule updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DependencyRule'
+              examples:
+                updated:
+                  summary: Updated rule
+                  value:
+                    id: c0000001-0000-4000-8000-000000000002
+                    ruleType: REQUIRES
+                    triggerModuleId: b0000001-0000-4000-8000-000000000006
+                    targetModuleId: b0000001-0000-4000-8000-000000000007
+                    description: QM-FAG (Fagor CNC) always requires VP-INFAG installation cost.
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+    delete:
+      operationId: deleteDependencyRule
+      summary: Delete a Dependency Rule
+      tags: [catalogue]
+      description: Permanently removes a DependencyRule from the Configuration engine.
+      responses:
+        "204":
+          description: DependencyRule deleted.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+  # ── Offers ─────────────────────────────────────────────────────────────────
+
+  /offers:
+    get:
+      operationId: listOffers
+      summary: List all Offers
+      tags: [offers]
+      description: Returns Offers in reverse-chronological order.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by Offer lifecycle status.
+          schema:
+            $ref: '#/components/schemas/OfferStatus'
+      responses:
+        "200":
+          description: Array of Offers.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Offer'
+              examples:
+                list:
+                  summary: One draft offer
+                  value:
+                    - id: 550e8400-e29b-41d4-a716-446655440001
+                      offerCode: AP-2025-WP-042
+                      status: DRAFT
+                      customerHeader:
+                        companyName: Gallicchio Stampi Srl
+                        address: Strada del Francese, 97
+                        city: Torino
+                        contactName: Francesco Gallicchio
+                        email: info@gallicchio.it
+                        installationDate: "2025-06-01"
+                        marketType: STAMPISTA
+                      lineItems: []
+                      discountPct: 0
+                      endUserPrice: 0
+                      maintenanceAmount: 0
+                      maintenanceMonths: 7
+                      validationViolations: []
+                      createdAt: "2025-04-29T09:00:00Z"
+                      updatedAt: "2025-04-29T09:00:00Z"
+
+    post:
+      operationId: createOffer
+      summary: Create a new Offer
+      tags: [offers]
+      description: Creates a blank DRAFT Offer. offerCode is auto-generated by the server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferRequest'
+            examples:
+              create:
+                summary: New offer for Gallicchio Stampi
+                value:
+                  customerHeader:
+                    companyName: Gallicchio Stampi Srl
+                    address: Strada del Francese, 97
+                    city: Torino
+                    contactName: Francesco Gallicchio
+                    email: info@gallicchio.it
+                    installationDate: "2025-06-01"
+                    marketType: STAMPISTA
+      responses:
+        "201":
+          description: Offer created with status DRAFT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+              examples:
+                created:
+                  summary: Newly created DRAFT offer
+                  value:
+                    id: 550e8400-e29b-41d4-a716-446655440001
+                    offerCode: AP-2025-WP-042
+                    status: DRAFT
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems: []
+                    discountPct: 0
+                    endUserPrice: 0
+                    maintenanceAmount: 0
+                    maintenanceMonths: 7
+                    validationViolations: []
+                    createdAt: "2025-04-29T09:00:00Z"
+                    updatedAt: "2025-04-29T09:00:00Z"
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  /offers/{offerId}:
+    parameters:
+      - name: offerId
+        in: path
+        required: true
+        description: Unique identifier of the Offer.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: getOffer
+      summary: Get an Offer by ID
+      tags: [offers]
+      description: Returns a single Offer including all Line Items and current validation state.
+      responses:
+        "200":
+          description: Offer found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+              examples:
+                found:
+                  summary: Offer with Base License line item
+                  value:
+                    id: 550e8400-e29b-41d4-a716-446655440001
+                    offerCode: AP-2025-WP-042
+                    status: DRAFT
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems:
+                      - id: d0000001-0000-4000-8000-000000000001
+                        moduleId: b0000001-0000-4000-8000-000000000003
+                        moduleCode: WPL-ESS
+                        moduleName: Server con MySQL Database
+                        quantity: 1
+                        listPrice: 6050.00
+                        lineTotal: 6050.00
+                    discountPct: 0
+                    endUserPrice: 6050.00
+                    maintenanceAmount: 634.25
+                    maintenanceMonths: 7
+                    validationViolations: []
+                    createdAt: "2025-04-29T09:00:00Z"
+                    updatedAt: "2025-04-29T09:15:00Z"
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+    put:
+      operationId: updateOffer
+      summary: Update an Offer's Customer Header or Discount
+      tags: [offers]
+      description: Updates Customer Header fields or Discount percentage. Only allowed when status is DRAFT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferUpdateRequest'
+            examples:
+              applyDiscount:
+                summary: Apply a 3.5% discount
+                value:
+                  discountPct: 3.5
+      responses:
+        "200":
+          description: Offer updated; End-user Price recomputed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+              examples:
+                updated:
+                  summary: Offer after discount applied
+                  value:
+                    id: 550e8400-e29b-41d4-a716-446655440001
+                    offerCode: AP-2025-WP-042
+                    status: DRAFT
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems:
+                      - id: d0000001-0000-4000-8000-000000000001
+                        moduleId: b0000001-0000-4000-8000-000000000003
+                        moduleCode: WPL-ESS
+                        moduleName: Server con MySQL Database
+                        quantity: 1
+                        listPrice: 6050.00
+                        lineTotal: 6050.00
+                    discountPct: 3.5
+                    endUserPrice: 5838.25
+                    maintenanceAmount: 634.25
+                    maintenanceMonths: 7
+                    validationViolations: []
+                    createdAt: "2025-04-29T09:00:00Z"
+                    updatedAt: "2025-04-29T09:20:00Z"
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+    delete:
+      operationId: deleteOffer
+      summary: Delete a DRAFT Offer
+      tags: [offers]
+      description: Permanently deletes an Offer. Only allowed when status is DRAFT.
+      responses:
+        "204":
+          description: Offer deleted.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  # ── Offer Line Items ───────────────────────────────────────────────────────
+
+  /offers/{offerId}/line-items:
+    parameters:
+      - name: offerId
+        in: path
+        required: true
+        description: Unique identifier of the containing Offer.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: listLineItems
+      summary: List Line Items of an Offer
+      tags: [offers]
+      description: Returns all Line Items belonging to the specified Offer.
+      responses:
+        "200":
+          description: Array of Line Items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LineItem'
+              examples:
+                list:
+                  summary: Base License and one add-on
+                  value:
+                    - id: d0000001-0000-4000-8000-000000000001
+                      moduleId: b0000001-0000-4000-8000-000000000003
+                      moduleCode: WPL-ESS
+                      moduleName: Server con MySQL Database
+                      quantity: 1
+                      listPrice: 6050.00
+                      lineTotal: 6050.00
+                    - id: d0000001-0000-4000-8000-000000000002
+                      moduleId: b0000001-0000-4000-8000-000000000001
+                      moduleCode: WPL-SM
+                      moduleName: Gestione Magazzino
+                      quantity: 1
+                      listPrice: 2600.00
+                      lineTotal: 2600.00
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+    post:
+      operationId: addLineItem
+      summary: Add a Line Item to an Offer
+      tags: [offers]
+      description: Adds a Module to the Configuration. Triggers DependencyRule evaluation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineItemRequest'
+            examples:
+              add:
+                summary: Add Warehouse module
+                value:
+                  moduleId: b0000001-0000-4000-8000-000000000001
+                  quantity: 1
+      responses:
+        "201":
+          description: Line Item added; Offer prices recomputed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineItem'
+              examples:
+                added:
+                  summary: Added Line Item
+                  value:
+                    id: d0000001-0000-4000-8000-000000000002
+                    moduleId: b0000001-0000-4000-8000-000000000001
+                    moduleCode: WPL-SM
+                    moduleName: Gestione Magazzino
+                    quantity: 1
+                    listPrice: 2600.00
+                    lineTotal: 2600.00
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  /offers/{offerId}/line-items/{lineItemId}:
+    parameters:
+      - name: offerId
+        in: path
+        required: true
+        description: Unique identifier of the containing Offer.
+        schema:
+          type: string
+          format: uuid
+      - name: lineItemId
+        in: path
+        required: true
+        description: Unique identifier of the Line Item.
+        schema:
+          type: string
+          format: uuid
+
+    put:
+      operationId: updateLineItem
+      summary: Update a Line Item quantity
+      tags: [offers]
+      description: Updates the quantity of an existing Line Item and recomputes Offer prices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineItemRequest'
+            examples:
+              update:
+                summary: Set 5 additional Seats
+                value:
+                  moduleId: b0000001-0000-4000-8000-000000000005
+                  quantity: 5
+      responses:
+        "200":
+          description: Line Item updated; Offer prices recomputed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LineItem'
+              examples:
+                updated:
+                  summary: Updated Seat Line Item
+                  value:
+                    id: d0000001-0000-4000-8000-000000000003
+                    moduleId: b0000001-0000-4000-8000-000000000005
+                    moduleCode: WPL-USER
+                    moduleName: Licenza Aggiuntiva Client
+                    quantity: 5
+                    listPrice: 1720.00
+                    lineTotal: 8600.00
+        "400":
+          $ref: '#/components/responses/400BadRequest'
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+    delete:
+      operationId: deleteLineItem
+      summary: Remove a Line Item from an Offer
+      tags: [offers]
+      description: Removes the Module from the Configuration and recomputes Offer prices.
+      responses:
+        "204":
+          description: Line Item removed.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+  # ── Offer state transitions ────────────────────────────────────────────────
+
+  /offers/{offerId}/validate:
+    post:
+      operationId: validateOffer
+      summary: Validate an Offer Configuration
+      tags: [offers]
+      description: >-
+        Runs all DependencyRules against the current Configuration without
+        confirming the Offer. Returns the Offer with validationViolations
+        populated. Use this to surface issues to the rep before the final
+        confirm step.
+      parameters:
+        - name: offerId
+          in: path
+          required: true
+          description: Unique identifier of the Offer to validate.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Validation complete. Check validationViolations for issues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+              examples:
+                valid:
+                  summary: Offer passes all DependencyRules
+                  value:
+                    id: 550e8400-e29b-41d4-a716-446655440001
+                    offerCode: AP-2025-WP-042
+                    status: DRAFT
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems:
+                      - id: d0000001-0000-4000-8000-000000000001
+                        moduleId: b0000001-0000-4000-8000-000000000003
+                        moduleCode: WPL-ESS
+                        moduleName: Server con MySQL Database
+                        quantity: 1
+                        listPrice: 6050.00
+                        lineTotal: 6050.00
+                      - id: d0000001-0000-4000-8000-000000000004
+                        moduleId: b0000001-0000-4000-8000-000000000004
+                        moduleCode: WPL-BOM
+                        moduleName: Distinta materiali avanzata (BOM)
+                        quantity: 1
+                        listPrice: 2850.00
+                        lineTotal: 2850.00
+                    discountPct: 0
+                    endUserPrice: 8900.00
+                    maintenanceAmount: 808.50
+                    maintenanceMonths: 7
+                    validationViolations: []
+                    createdAt: "2025-04-29T09:00:00Z"
+                    updatedAt: "2025-04-29T09:25:00Z"
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+  /offers/{offerId}/confirm:
+    post:
+      operationId: confirmOffer
+      summary: Confirm an Offer and create an Order
+      tags: [offers]
+      description: >-
+        Validates the Offer and, if valid, transitions it to CONFIRMED and
+        creates a corresponding Order. Triggers PDF Document generation and
+        Manager Notification. If discountPct meets or exceeds the configured
+        threshold the Offer moves to PENDING_APPROVAL instead.
+      parameters:
+        - name: offerId
+          in: path
+          required: true
+          description: Unique identifier of the Offer to confirm.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: Offer confirmed; Order created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              examples:
+                confirmed:
+                  summary: Order created from a confirmed Offer
+                  value:
+                    id: e0000001-0000-4000-8000-000000000001
+                    orderCode: AP-2025-WP-042
+                    offerId: 550e8400-e29b-41d4-a716-446655440001
+                    status: CONFIRMED
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems:
+                      - id: d0000001-0000-4000-8000-000000000001
+                        moduleId: b0000001-0000-4000-8000-000000000003
+                        moduleCode: WPL-ESS
+                        moduleName: Server con MySQL Database
+                        quantity: 1
+                        listPrice: 6050.00
+                        lineTotal: 6050.00
+                    endUserPrice: 8900.00
+                    maintenanceAmount: 808.50
+                    pdfUrl: null
+                    notifiedAt: null
+                    confirmedAt: "2025-04-29T09:30:00Z"
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  # ── Orders ─────────────────────────────────────────────────────────────────
+
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List all Orders
+      tags: [orders]
+      description: Returns confirmed Orders in reverse-chronological order.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter by Order lifecycle status.
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+      responses:
+        "200":
+          description: Array of Orders.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+              examples:
+                list:
+                  summary: One notified order
+                  value:
+                    - id: e0000001-0000-4000-8000-000000000001
+                      orderCode: AP-2025-WP-042
+                      offerId: 550e8400-e29b-41d4-a716-446655440001
+                      status: NOTIFIED
+                      customerHeader:
+                        companyName: Gallicchio Stampi Srl
+                        address: Strada del Francese, 97
+                        city: Torino
+                        contactName: Francesco Gallicchio
+                        email: info@gallicchio.it
+                        installationDate: "2025-06-01"
+                        marketType: STAMPISTA
+                      lineItems:
+                        - id: d0000001-0000-4000-8000-000000000001
+                          moduleId: b0000001-0000-4000-8000-000000000003
+                          moduleCode: WPL-ESS
+                          moduleName: Server con MySQL Database
+                          quantity: 1
+                          listPrice: 6050.00
+                          lineTotal: 6050.00
+                      endUserPrice: 8900.00
+                      maintenanceAmount: 808.50
+                      pdfUrl: "https://configurator.veroproject.it/pdfs/AP-2025-WP-042.pdf"
+                      notifiedAt: "2025-04-29T09:31:00Z"
+                      confirmedAt: "2025-04-29T09:30:00Z"
+
+  /orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        description: Unique identifier of the Order.
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      operationId: getOrder
+      summary: Get an Order by ID
+      tags: [orders]
+      description: Returns a single confirmed Order with its immutable snapshot of Line Items.
+      responses:
+        "200":
+          description: Order found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              examples:
+                found:
+                  summary: A notified order with PDF
+                  value:
+                    id: e0000001-0000-4000-8000-000000000001
+                    orderCode: AP-2025-WP-042
+                    offerId: 550e8400-e29b-41d4-a716-446655440001
+                    status: NOTIFIED
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems:
+                      - id: d0000001-0000-4000-8000-000000000001
+                        moduleId: b0000001-0000-4000-8000-000000000003
+                        moduleCode: WPL-ESS
+                        moduleName: Server con MySQL Database
+                        quantity: 1
+                        listPrice: 6050.00
+                        lineTotal: 6050.00
+                    endUserPrice: 8900.00
+                    maintenanceAmount: 808.50
+                    pdfUrl: "https://configurator.veroproject.it/pdfs/AP-2025-WP-042.pdf"
+                    notifiedAt: "2025-04-29T09:31:00Z"
+                    confirmedAt: "2025-04-29T09:30:00Z"
+        "404":
+          $ref: '#/components/responses/404NotFound'
+
+  /orders/{orderId}/pdf:
+    get:
+      operationId: getOrderPdf
+      summary: Download the PDF Document for an Order
+      tags: [orders]
+      description: >-
+        Returns the PDF Document binary. Available once Order status is
+        PDF_GENERATED or NOTIFIED.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Unique identifier of the Order.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: PDF Document binary.
+          content:
+            # spectral:oas does not validate binary examples — the value below
+            # is illustrative only and cannot be schema-validated.
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+                description: PDF Document binary content.
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'
+
+  /orders/{orderId}/notify:
+    post:
+      operationId: resendManagerNotification
+      summary: Resend the Manager Notification for an Order
+      tags: [orders]
+      description: >-
+        Re-sends the Manager Notification email with the PDF Document attached.
+        Idempotent — safe to call multiple times. Updates notifiedAt on each call.
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          description: Unique identifier of the Order.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Manager Notification sent; notifiedAt updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              examples:
+                notified:
+                  summary: Order after re-notification
+                  value:
+                    id: e0000001-0000-4000-8000-000000000001
+                    orderCode: AP-2025-WP-042
+                    offerId: 550e8400-e29b-41d4-a716-446655440001
+                    status: NOTIFIED
+                    customerHeader:
+                      companyName: Gallicchio Stampi Srl
+                      address: Strada del Francese, 97
+                      city: Torino
+                      contactName: Francesco Gallicchio
+                      email: info@gallicchio.it
+                      installationDate: "2025-06-01"
+                      marketType: STAMPISTA
+                    lineItems:
+                      - id: d0000001-0000-4000-8000-000000000001
+                        moduleId: b0000001-0000-4000-8000-000000000003
+                        moduleCode: WPL-ESS
+                        moduleName: Server con MySQL Database
+                        quantity: 1
+                        listPrice: 6050.00
+                        lineTotal: 6050.00
+                    endUserPrice: 8900.00
+                    maintenanceAmount: 808.50
+                    pdfUrl: "https://configurator.veroproject.it/pdfs/AP-2025-WP-042.pdf"
+                    notifiedAt: "2025-04-29T10:00:00Z"
+                    confirmedAt: "2025-04-29T09:30:00Z"
+        "404":
+          $ref: '#/components/responses/404NotFound'
+        "422":
+          $ref: '#/components/responses/422UnprocessableEntity'

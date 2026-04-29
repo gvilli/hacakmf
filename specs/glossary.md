@@ -203,7 +203,7 @@ _Context variance:_ In the **Catalogue context**, a Module is a catalogue entry 
 
 **Synonyms from findings:** Tipologia Mercato · Vertical · Segmento `[F1.6]`
 
-**Boundary:** Not a Dependency Rule. Market Type is a descriptive label for the customer — it does not automatically enforce module selection. However, some Dependency Rules are keyed to it (e.g. WPL-BOM for stampisti `[F2.5]`). Whether the app should auto-enforce this link is an open design question `[F3.5]`.
+**Boundary:** Not a Dependency Rule. Market Type is a descriptive label for the customer, not a rule itself. However, because it is a fixed enumeration `[F3.9]`, Dependency Rules are keyed to it automatically (e.g. WPL-BOM is flagged when Market Type = stampista `[F2.5]`). Do not conflate selecting a Market Type with activating a Module — the rule engine fires a recommendation or warning, not an automatic activation.
 
 ---
 

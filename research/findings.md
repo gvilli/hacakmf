@@ -125,8 +125,18 @@ _Sources: see `research/sources.md`_
 - **Vero Project ERP** (internal) → receives confirmed order data from the Delivery context.
 
 **[F3.5]** Open questions that findings cannot answer from existing sources (interviews pending `[SRC-4]`):
-- Target device (tablet / laptop / both) — affects UX constraints for the 5-min success criterion.
 - Connectivity assumption on-site — online-only vs. offline-capable.
 - Authentication model for reps and managers.
-- Whether manager approval gates ERP submission or is purely informational.
 - Discount logic and authorisation (who can apply a discount, and up to what %).
+- Market Type: fixed enumeration or free text.
+- Offer code: app-generated or manually entered.
+
+**[F3.6]** _(Resolved 2026-04-29)_ Target devices: **laptop and mobile**. The 5-minute success criterion must be met on both form factors. Responsive design is required; tablet-only assumption is dropped.
+
+**[F3.7]** _(Resolved 2026-04-29)_ ERP integration is **deferred** to a future phase. Manager Notification is email + PDF only; no Order data flows to any external system in the current scope. The approval-gate question is closed for Phase 1 — the Offer lifecycle has no pending-approval state.
+
+**[F3.8]** _(Resolved 2026-04-29)_ **Discount threshold:** discounts strictly below **5%** (threshold is configurable by admin) are applied immediately and do not block Order confirmation. Discounts at or above the threshold require manager authorisation before the Order can be confirmed. No multi-level approval chain is needed.
+
+**[F3.9]** _(Resolved 2026-04-29)_ **Market Type** is a **fixed enumeration**, not free text. Dependency Rules may therefore be keyed to Market Type automatically (e.g. auto-flag WPL-BOM when Market Type = stampista). Exact enum values to be confirmed during backlog refinement.
+
+**[F3.10]** _(Resolved 2026-04-29)_ **Offer code** is **automatically generated** by the app (e.g. `AP-2025-WP-042`). No manual entry by the rep; the app owns the sequence counter.
