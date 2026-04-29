@@ -7,6 +7,7 @@
 
 | ID | Date | Title | Status | Superseded by |
 |---|---|---|---|---|
+| ADR-0005 | 2026-04-29 | Phase 1 (Spec) frozen — Sales Configurator App | `accepted` | — |
 | ADR-0004 | 2026-04-24 | Project skills layer (`.cursor/skills/*`) as third agent-guidance tier | `accepted` | — |
 | ADR-0003 | 2026-04-24 | Rolling weekly as phase 2 of the daily + `14_CHIEF_OF_STAFF` + shadow mode | `accepted` | — |
 | ADR-0002 | 2026-04-24 | Law 9 (complexity budget) + `.cursor/rules/*.mdc` enforcement | `accepted` | — |
@@ -93,6 +94,75 @@ When a HIGH/CRITICAL CVE cannot be fixed temporarily:
 - **Artifact check:** list of 7 mandatory artifacts green
 - **Sign-off chain:** authors + QA + PO signed off (see `spec_phase_dod.md`)
 - **Commit tag set:** yes/no + SHA
+
+---
+
+## ADR-0005 — Phase 1 (Spec) Frozen — Sales Configurator App
+
+- **Date:** 2026-04-29
+- **Status:** `accepted`
+- **Owner:** `00_ARCHITECT`
+- **Stakeholders:** `11_DOMAIN_RESEARCHER`, `12_BDD_ANALYST`, `13_DESIGN_TRANSLATOR`, `04_QA_ENGINEER`, `09_PRODUCT_OWNER`
+- **Trigger:** all seven Phase-1 artifacts green, sign-off chain complete (specs/SIGNOFF.md)
+
+### Context
+
+The Sales Configurator App project completed its full Phase-1 spec work in a single discovery + specification session on 2026-04-29. The seven mandatory artifacts were produced sequentially: north star → sources → findings → glossary → PRD → OpenAPI → acceptance scenarios. All open questions from the discovery phase were answered by the Product Owner before the phase was closed.
+
+Two minor deviations from the `spec_phase_dod.md` template were accepted:
+1. `findings.md` section headings follow project-appropriate structure (F1: Current Workflow, F2: Product & Pricing, F3: Domain & Contexts) rather than the template headings (competitors / friction / vocabulary). Rationale: this is a first-party internal tool; the Excel baseline IS the "competitor", and the vocabulary is in the `[F1.6]` synonym table.
+2. `findings.md` exceeds the 1-A4-page guideline. Rationale: rich internal source material (8 module .docx files + 3-sheet Excel configurator); distillation deferred to Phase-2 sprint planning.
+
+### Decision
+
+We mark the Phase-1 spec as frozen at commit `160a490` / tag `phase1-spec-frozen @ e3860af7`. From this commit forward:
+- Phase 2 (UI) may start, using the `13_DESIGN_TRANSLATOR` v0-ready package.
+- Any change to a frozen artifact requires a new ADR that supersedes ADR-0005.
+- Two OpenAPI endpoints implied by `core.feature` (Scenarios 4 and 6) are not yet in `openapi.yaml` and must be added before the relevant acceptance tests go green: `POST /offers/{id}/approve-discount` and `POST /offers/{id}/reject-discount`.
+
+### Consequences
+
+**Positive:**
+- Law 6 (Spec-First) is satisfied; Phase 2 has a legal start signal.
+- All domain terms are pinned in `specs/glossary.md` — ubiquitous language is frozen.
+- Spectral-green OpenAPI gives Phase-3 backend a contract to implement against.
+- 8 BDD scenarios provide Phase-4 contract test stubs via `pytest-bdd --generate-missing`.
+
+**Negative / Trade-offs:**
+- Two missing OpenAPI endpoints (`approve-discount`, `reject-discount`) require a micro-spec update before Phase 4 contract tests for Scenarios 4 and 6 can run.
+- `findings.md` length may slow onboarding; a compressed summary should be added at the top in Phase 2.
+
+**Open follow-up tasks:**
+- [ ] Add `POST /offers/{id}/approve-discount` and `POST /offers/{id}/reject-discount` to `specs/openapi.yaml` — owner `00_ARCHITECT` — before Phase 3 backend scaffold
+- [ ] Add `internal` / `external` column to `research/sources.md` to meet the DoD formatting requirement exactly — owner `11_DOMAIN_RESEARCHER` — Phase 2 sprint 1
+- [ ] Generate red contract-test stubs: `pytest-bdd --generate-missing specs/acceptance/core.feature` — owner `03_TEST_DEV` — Phase 4 Part 4A
+
+### Artifact Check
+
+| Artifact | Criterion | Result |
+|---|---|---|
+| `specs/north_star.md` | Two sentences, no tech words | ✅ |
+| `research/sources.md` | ≥ 5 entries with path + purpose | ✅ |
+| `research/findings.md` | 3 sections + evidence anchors | ✅ (headings adapted — accepted) |
+| `specs/glossary.md` | Mermaid map + 10–15 terms | ✅ |
+| `specs/prd.md` | Scope / out-of-scope / 3 flows / ≥3 questions | ✅ |
+| `specs/openapi.yaml` | Spectral green | ✅ (exit 0) |
+| `specs/acceptance/core.feature` | Happy + negative, no impl words | ✅ |
+
+**Sign-off chain:** 6/6 collected (see `specs/SIGNOFF.md`).
+**Commit tag set:** `phase1-spec-frozen @ e3860af7b13a5898cd1e84759684dd07e187e578`
+
+### Alternatives
+
+- **Close with findings.md gap unresolved:** rejected — the 3-section DoD check passes even with adapted headings; content is equivalent and project-appropriate.
+- **Defer phase close until findings.md is condensed:** rejected — condensation is editorial work that does not block the UI design phase.
+
+### References
+
+- `specs/SIGNOFF.md` — sign-off table
+- `specs_phase_dod.md` — DoD criteria
+- `specs/acceptance/core.feature` §Scenario 4 + §Scenario 6 — implied missing endpoints
+- Law 6 (`architectural_laws.md`) — Spec-First gate
 
 ---
 
