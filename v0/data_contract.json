@@ -1,0 +1,327 @@
+{
+  "$comment": "Data contract for v0 UI generation. Extracted from specs/openapi.yaml components/schemas. No endpoints, no paths. Enriched with realistic example values. Every schema name matches openapi.yaml 1-to-1.",
+  "source": "specs/openapi.yaml#/components/schemas",
+  "updatedAt": "2026-04-29",
+  "role": "13_DESIGN_TRANSLATOR",
+
+  "schemas": {
+
+    "MarketType": {
+      "type": "string",
+      "description": "Fixed enumeration of customer industry verticals (findings.md [F3.9]).",
+      "enum": ["STAMPISTA", "PRODUZIONE_SERIE", "LAMIERA", "OTHER"],
+      "example": "STAMPISTA",
+      "uiHint": "Rendered as a select / radio group in the Customer Header form."
+    },
+
+    "CustomerHeader": {
+      "type": "object",
+      "description": "Customer identification and context captured per Offer.",
+      "required": ["companyName", "address", "city", "contactName", "email", "installationDate", "marketType"],
+      "properties": {
+        "companyName":      { "type": "string",  "example": "Gallicchio Stampi Srl" },
+        "address":         { "type": "string",  "example": "Strada del Francese, 97" },
+        "city":            { "type": "string",  "example": "Torino" },
+        "contactName":     { "type": "string",  "example": "Francesco Gallicchio" },
+        "phone":           { "type": "string",  "example": "+39 011 1234567" },
+        "email":           { "type": "string",  "format": "email", "example": "info@gallicchio.it" },
+        "installationDate":{ "type": "string",  "format": "date",  "example": "2025-06-01" },
+        "marketType":      { "$ref": "#/schemas/MarketType" },
+        "notes":           { "type": "string",  "example": "Cliente storico — discount up to 3% pre-approved" }
+      }
+    },
+
+    "ProductFamily": {
+      "type": "object",
+      "description": "Top-level grouping of sellable software (WORKPLAN Solutions, Workxplore 3D, Quick Monitor).",
+      "required": ["id", "code", "name"],
+      "properties": {
+        "id":          { "type": "string", "format": "uuid", "example": "a0000001-0000-4000-8000-000000000001" },
+        "code":        { "type": "string", "example": "WORKPLAN_SOLUTIONS" },
+        "name":        { "type": "string", "example": "WORKPLAN Solutions" },
+        "description": { "type": "string", "example": "Manufacturing ERP for mold & die shops (stampisti)." }
+      },
+      "examples": [
+        { "id": "a0000001-0000-4000-8000-000000000001", "code": "WORKPLAN_SOLUTIONS", "name": "WORKPLAN Solutions", "description": "Manufacturing ERP for mold & die shops." },
+        { "id": "a0000001-0000-4000-8000-000000000002", "code": "WORKXPLORE_3D",       "name": "Workxplore 3D",      "description": "CAD viewer for Hexagon & RADAN files." },
+        { "id": "a0000001-0000-4000-8000-000000000003", "code": "QUICK_MONITOR",       "name": "Quick Monitor",      "description": "CNC machine interconnection add-on." }
+      ]
+    },
+
+    "ProductFamilyRequest": {
+      "type": "object",
+      "description": "Request body for creating or updating a ProductFamily.",
+      "required": ["code", "name"],
+      "properties": {
+        "code":        { "type": "string", "example": "WORKPLAN_SOLUTIONS" },
+        "name":        { "type": "string", "example": "WORKPLAN Solutions" },
+        "description": { "type": "string", "example": "Manufacturing ERP for mold & die shops." }
+      }
+    },
+
+    "Module": {
+      "type": "object",
+      "description": "Optional, activatable feature within a ProductFamily. Has a product code, list price, and optional Dependency Rules.",
+      "required": ["id", "code", "name", "listPrice", "productFamilyId"],
+      "properties": {
+        "id":              { "type": "string",  "format": "uuid",  "example": "b0000001-0000-4000-8000-000000000001" },
+        "code":            { "type": "string",  "example": "WPL-ESS" },
+        "name":            { "type": "string",  "example": "Server con MySQL Database (Base License)" },
+        "listPrice":       { "type": "number",  "minimum": 0, "example": 6050.00 },
+        "productFamilyId": { "type": "string",  "format": "uuid", "example": "a0000001-0000-4000-8000-000000000001" },
+        "description":     { "type": "string",  "example": "Includes server, MySQL Database, and 1 Seat." }
+      },
+      "examples": [
+        { "id": "b0000001-0000-4000-8000-000000000001", "code": "WPL-ESS",  "name": "Server con MySQL Database", "listPrice": 6050.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000002", "code": "WPL-USER", "name": "Licenza Aggiuntiva (Seat)",  "listPrice": 1720.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000003", "code": "WPL-SM",   "name": "Gestione Magazzino",        "listPrice": 2600.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000004", "code": "WPL-SCH",  "name": "Schedulatore",             "listPrice": 3750.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000005", "code": "WPL-QLY",  "name": "Qualità",                  "listPrice": 2350.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000006", "code": "WPL-BOM",  "name": "Distinta Base (BOM)",       "listPrice": 2850.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000007", "code": "WPL-MS",   "name": "Multi-Sede",               "listPrice": 2500.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" },
+        { "id": "b0000001-0000-4000-8000-000000000008", "code": "WPL-XML",  "name": "Integrazione XML",         "listPrice": 2200.00, "productFamilyId": "a0000001-0000-4000-8000-000000000001" }
+      ]
+    },
+
+    "ModuleRequest": {
+      "type": "object",
+      "description": "Request body for creating or updating a Module.",
+      "required": ["code", "name", "listPrice", "productFamilyId"],
+      "properties": {
+        "code":            { "type": "string", "example": "WPL-BOM" },
+        "name":            { "type": "string", "example": "Distinta Base (BOM)" },
+        "listPrice":       { "type": "number", "minimum": 0, "example": 2850.00 },
+        "productFamilyId": { "type": "string", "format": "uuid", "example": "a0000001-0000-4000-8000-000000000001" },
+        "description":     { "type": "string", "example": "Bill of Materials management." }
+      }
+    },
+
+    "DependencyRuleType": {
+      "type": "string",
+      "description": "Semantics of a DependencyRule constraint.",
+      "enum": ["REQUIRES", "RECOMMENDS", "EXCLUDES"],
+      "example": "REQUIRES",
+      "uiHint": "REQUIRES produces a blocking error; RECOMMENDS a dismissible warning; EXCLUDES a blocking error."
+    },
+
+    "DependencyRule": {
+      "type": "object",
+      "description": "Constraint that mandates, recommends, or forbids the co-selection of Modules, optionally keyed to a MarketType.",
+      "required": ["id", "ruleType", "triggerModuleId"],
+      "properties": {
+        "id":                 { "type": "string", "format": "uuid", "example": "c0000001-0000-4000-8000-000000000001" },
+        "ruleType":           { "$ref": "#/schemas/DependencyRuleType" },
+        "triggerModuleId":    { "type": "string", "format": "uuid", "example": "b0000001-0000-4000-8000-000000000001" },
+        "targetModuleId":     { "type": "string", "format": "uuid", "example": "b0000001-0000-4000-8000-000000000006" },
+        "triggerMarketType":  { "$ref": "#/schemas/MarketType" },
+        "description":        { "type": "string", "example": "WPL-BOM must always be proposed to stampisti customers." }
+      },
+      "examples": [
+        {
+          "id": "c0000001-0000-4000-8000-000000000001",
+          "ruleType": "REQUIRES",
+          "triggerModuleId": "b0000001-0000-4000-8000-000000000001",
+          "targetModuleId":  "b0000001-0000-4000-8000-000000000006",
+          "triggerMarketType": "STAMPISTA",
+          "description": "WPL-BOM is required for Market Type STAMPISTA."
+        }
+      ]
+    },
+
+    "DependencyRuleRequest": {
+      "type": "object",
+      "description": "Request body for creating or updating a DependencyRule.",
+      "required": ["ruleType", "triggerModuleId"],
+      "properties": {
+        "ruleType":          { "$ref": "#/schemas/DependencyRuleType" },
+        "triggerModuleId":   { "type": "string", "format": "uuid", "example": "b0000001-0000-4000-8000-000000000001" },
+        "targetModuleId":    { "type": "string", "format": "uuid", "example": "b0000001-0000-4000-8000-000000000006" },
+        "triggerMarketType": { "$ref": "#/schemas/MarketType" },
+        "description":       { "type": "string", "example": "WPL-BOM required for STAMPISTA." }
+      }
+    },
+
+    "ValidationViolation": {
+      "type": "object",
+      "description": "A single DependencyRule violation surfaced during Offer validation or confirmation.",
+      "required": ["code", "message"],
+      "properties": {
+        "code":              { "type": "string", "example": "config.dependency.requires" },
+        "message":           { "type": "string", "example": "Module WPL-BOM is required for Market Type STAMPISTA." },
+        "ruleId":            { "type": "string", "format": "uuid", "example": "c0000001-0000-4000-8000-000000000001" },
+        "affectedModuleIds": { "type": "array",  "items": { "type": "string", "format": "uuid" }, "example": ["b0000001-0000-4000-8000-000000000006"] }
+      },
+      "uiHint": "Rendered as an inline error banner on S3 (Offer Configuration). Each violation names the missing Module and the reason."
+    },
+
+    "LineItem": {
+      "type": "object",
+      "description": "A Module instance inside a specific Offer, with quantity and computed price.",
+      "required": ["id", "moduleId", "moduleCode", "moduleName", "quantity", "listPrice", "lineTotal"],
+      "properties": {
+        "id":         { "type": "string", "format": "uuid", "example": "d0000001-0000-4000-8000-000000000001" },
+        "moduleId":   { "type": "string", "format": "uuid", "example": "b0000001-0000-4000-8000-000000000001" },
+        "moduleCode": { "type": "string", "example": "WPL-ESS" },
+        "moduleName": { "type": "string", "example": "Server con MySQL Database" },
+        "quantity":   { "type": "integer", "minimum": 0, "example": 1 },
+        "listPrice":  { "type": "number",  "minimum": 0, "example": 6050.00 },
+        "lineTotal":  { "type": "number",  "minimum": 0, "example": 6050.00 }
+      },
+      "examples": [
+        { "id": "d0000001-0000-4000-8000-000000000001", "moduleId": "b0000001-0000-4000-8000-000000000001", "moduleCode": "WPL-ESS",  "moduleName": "Server con MySQL Database",  "quantity": 1, "listPrice": 6050.00, "lineTotal": 6050.00 },
+        { "id": "d0000001-0000-4000-8000-000000000002", "moduleId": "b0000001-0000-4000-8000-000000000006", "moduleCode": "WPL-BOM",  "moduleName": "Distinta Base (BOM)",        "quantity": 1, "listPrice": 2850.00, "lineTotal": 2850.00 },
+        { "id": "d0000001-0000-4000-8000-000000000003", "moduleId": "b0000001-0000-4000-8000-000000000002", "moduleCode": "WPL-USER", "moduleName": "Licenza Aggiuntiva (Seat)",  "quantity": 2, "listPrice": 1720.00, "lineTotal": 3440.00 }
+      ]
+    },
+
+    "LineItemRequest": {
+      "type": "object",
+      "description": "Request body for adding or updating a LineItem in an Offer.",
+      "required": ["moduleId", "quantity"],
+      "properties": {
+        "moduleId": { "type": "string",  "format": "uuid", "example": "b0000001-0000-4000-8000-000000000006" },
+        "quantity": { "type": "integer", "minimum": 0, "example": 1 }
+      }
+    },
+
+    "OfferStatus": {
+      "type": "string",
+      "description": "Lifecycle state of an Offer.",
+      "enum": ["DRAFT", "PENDING_APPROVAL", "CONFIRMED"],
+      "example": "DRAFT",
+      "uiHint": "Rendered as a badge: DRAFT=grey, PENDING_APPROVAL=amber, CONFIRMED=green."
+    },
+
+    "Offer": {
+      "type": "object",
+      "description": "In-progress, mutable quote assembled by a sales rep. Becomes an Order on confirmation.",
+      "required": ["id", "offerCode", "status", "customerHeader", "lineItems", "discountPct", "endUserPrice", "maintenanceAmount", "maintenanceMonths", "createdAt", "updatedAt"],
+      "properties": {
+        "id":                    { "type": "string",  "format": "uuid",      "example": "550e8400-e29b-41d4-a716-446655440001" },
+        "offerCode":             { "type": "string",  "example": "AP-2025-WP-042" },
+        "status":                { "$ref": "#/schemas/OfferStatus" },
+        "customerHeader":        { "$ref": "#/schemas/CustomerHeader" },
+        "lineItems":             { "type": "array",   "items": { "$ref": "#/schemas/LineItem" } },
+        "discountPct":           { "type": "number",  "minimum": 0, "maximum": 100, "example": 3.0 },
+        "endUserPrice":          { "type": "number",  "minimum": 0, "example": 12340.00 },
+        "maintenanceAmount":     { "type": "number",  "minimum": 0, "example": 934.50 },
+        "maintenanceMonths":     { "type": "integer", "minimum": 0, "maximum": 12, "example": 7 },
+        "validationViolations":  { "type": "array",   "items": { "$ref": "#/schemas/ValidationViolation" } },
+        "createdAt":             { "type": "string",  "format": "date-time", "example": "2025-04-29T09:00:00Z" },
+        "updatedAt":             { "type": "string",  "format": "date-time", "example": "2025-04-29T09:15:00Z" }
+      },
+      "example": {
+        "id": "550e8400-e29b-41d4-a716-446655440001",
+        "offerCode": "AP-2025-WP-042",
+        "status": "DRAFT",
+        "customerHeader": {
+          "companyName": "Gallicchio Stampi Srl",
+          "address": "Strada del Francese, 97",
+          "city": "Torino",
+          "contactName": "Francesco Gallicchio",
+          "phone": "+39 011 1234567",
+          "email": "info@gallicchio.it",
+          "installationDate": "2025-06-01",
+          "marketType": "STAMPISTA"
+        },
+        "lineItems": [
+          { "id": "d0000001-0000-4000-8000-000000000001", "moduleId": "b0000001-0000-4000-8000-000000000001", "moduleCode": "WPL-ESS",  "moduleName": "Server con MySQL Database", "quantity": 1, "listPrice": 6050.00, "lineTotal": 6050.00 },
+          { "id": "d0000001-0000-4000-8000-000000000002", "moduleId": "b0000001-0000-4000-8000-000000000006", "moduleCode": "WPL-BOM",  "moduleName": "Distinta Base (BOM)",       "quantity": 1, "listPrice": 2850.00, "lineTotal": 2850.00 }
+        ],
+        "discountPct": 3.0,
+        "endUserPrice": 8633.00,
+        "maintenanceAmount": 934.50,
+        "maintenanceMonths": 7,
+        "validationViolations": [],
+        "createdAt": "2025-04-29T09:00:00Z",
+        "updatedAt": "2025-04-29T09:15:00Z"
+      }
+    },
+
+    "OfferRequest": {
+      "type": "object",
+      "description": "Request body for creating a new Offer. offerCode is auto-generated by the server.",
+      "required": ["customerHeader"],
+      "properties": {
+        "customerHeader": { "$ref": "#/schemas/CustomerHeader" },
+        "discountPct":    { "type": "number", "minimum": 0, "maximum": 100, "example": 0 }
+      }
+    },
+
+    "OfferUpdateRequest": {
+      "type": "object",
+      "description": "Request body for updating an Offer's Customer Header or Discount.",
+      "properties": {
+        "customerHeader": { "$ref": "#/schemas/CustomerHeader" },
+        "discountPct":    { "type": "number", "minimum": 0, "maximum": 100, "example": 3.0 }
+      }
+    },
+
+    "OrderStatus": {
+      "type": "string",
+      "description": "Lifecycle state of a confirmed Order.",
+      "enum": ["CONFIRMED", "PDF_GENERATED", "NOTIFIED"],
+      "example": "NOTIFIED",
+      "uiHint": "Shown as a stepper on S5 and S6: CONFIRMED → PDF_GENERATED → NOTIFIED."
+    },
+
+    "Order": {
+      "type": "object",
+      "description": "Immutable, confirmed snapshot of an Offer. Triggers PDF generation and Manager Notification.",
+      "required": ["id", "orderCode", "offerId", "status", "customerHeader", "lineItems", "endUserPrice", "maintenanceAmount", "confirmedAt"],
+      "properties": {
+        "id":                { "type": "string",  "format": "uuid",      "example": "e0000001-0000-4000-8000-000000000001" },
+        "orderCode":         { "type": "string",  "example": "AP-2025-WP-042" },
+        "offerId":           { "type": "string",  "format": "uuid",      "example": "550e8400-e29b-41d4-a716-446655440001" },
+        "status":            { "$ref": "#/schemas/OrderStatus" },
+        "customerHeader":    { "$ref": "#/schemas/CustomerHeader" },
+        "lineItems":         { "type": "array",   "items": { "$ref": "#/schemas/LineItem" } },
+        "endUserPrice":      { "type": "number",  "minimum": 0, "example": 8633.00 },
+        "maintenanceAmount": { "type": "number",  "minimum": 0, "example": 934.50 },
+        "pdfUrl":            { "type": ["string", "null"], "format": "uri", "example": "https://configurator.veroproject.it/pdfs/AP-2025-WP-042.pdf" },
+        "notifiedAt":        { "type": ["string", "null"], "format": "date-time", "example": "2025-04-29T09:31:00Z" },
+        "confirmedAt":       { "type": "string",  "format": "date-time", "example": "2025-04-29T09:30:00Z" }
+      },
+      "example": {
+        "id": "e0000001-0000-4000-8000-000000000001",
+        "orderCode": "AP-2025-WP-042",
+        "offerId": "550e8400-e29b-41d4-a716-446655440001",
+        "status": "NOTIFIED",
+        "customerHeader": {
+          "companyName": "Gallicchio Stampi Srl",
+          "address": "Strada del Francese, 97",
+          "city": "Torino",
+          "contactName": "Francesco Gallicchio",
+          "phone": "+39 011 1234567",
+          "email": "info@gallicchio.it",
+          "installationDate": "2025-06-01",
+          "marketType": "STAMPISTA"
+        },
+        "lineItems": [
+          { "id": "d0000001-0000-4000-8000-000000000001", "moduleId": "b0000001-0000-4000-8000-000000000001", "moduleCode": "WPL-ESS",  "moduleName": "Server con MySQL Database", "quantity": 1, "listPrice": 6050.00, "lineTotal": 6050.00 },
+          { "id": "d0000001-0000-4000-8000-000000000002", "moduleId": "b0000001-0000-4000-8000-000000000006", "moduleCode": "WPL-BOM",  "moduleName": "Distinta Base (BOM)",       "quantity": 1, "listPrice": 2850.00, "lineTotal": 2850.00 }
+        ],
+        "endUserPrice": 8633.00,
+        "maintenanceAmount": 934.50,
+        "pdfUrl": "https://configurator.veroproject.it/pdfs/AP-2025-WP-042.pdf",
+        "notifiedAt": "2025-04-29T09:31:00Z",
+        "confirmedAt": "2025-04-29T09:30:00Z"
+      }
+    },
+
+    "ProblemDetails": {
+      "type": "object",
+      "description": "RFC 7807 Problem Details — returned on all 4xx/5xx responses.",
+      "required": ["type", "title", "status"],
+      "properties": {
+        "type":       { "type": "string",  "format": "uri",  "example": "https://configurator.veroproject.it/problems/validation-error" },
+        "title":      { "type": "string",  "example": "Validation Error" },
+        "status":     { "type": "integer", "example": 422 },
+        "detail":     { "type": "string",  "example": "Offer cannot be confirmed: 1 dependency rule violation found." },
+        "instance":   { "type": "string",  "format": "uri-reference", "example": "/api/v1/offers/550e8400-e29b-41d4-a716-446655440001/confirm" },
+        "violations": { "type": "array",   "items": { "$ref": "#/schemas/ValidationViolation" } }
+      },
+      "uiHint": "Render violations array as an inline error list on S3 and S4."
+    }
+  }
+}

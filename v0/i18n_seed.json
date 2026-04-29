@@ -1,0 +1,205 @@
+{
+  "$comment": "i18n seed for the Sales Configurator App. Default language: English. Schema: context.entity.variant. Every key is anchored in specs/glossary.md — no key may introduce a term not defined there.",
+  "source": "specs/glossary.md",
+  "updatedAt": "2026-04-29",
+  "role": "13_DESIGN_TRANSLATOR",
+  "defaultLocale": "en",
+
+  "en": {
+
+    "catalogue": {
+      "productFamily": {
+        "singular": "Product Family",
+        "plural": "Product Families",
+        "empty": "No Product Families in the catalogue."
+      },
+      "module": {
+        "singular": "Module",
+        "plural": "Modules",
+        "empty": "No Modules for this Product Family.",
+        "code": "Product Code",
+        "listPrice": "List Price"
+      },
+      "baseLicense": {
+        "singular": "Base License",
+        "badge": "Included",
+        "tooltip": "The Base License (WPL-ESS) is always required. It cannot be removed."
+      },
+      "seat": {
+        "singular": "Seat",
+        "plural": "Seats",
+        "tooltip": "A Seat allows one concurrent user to work in WORKPLAN."
+      },
+      "dependencyRule": {
+        "singular": "Dependency Rule",
+        "plural": "Dependency Rules",
+        "type": {
+          "REQUIRES":    "Required",
+          "RECOMMENDS":  "Recommended",
+          "EXCLUDES":    "Incompatible"
+        }
+      },
+      "listPrice": {
+        "singular": "List Price",
+        "note":     "List Price is internal. It is not shown to the customer."
+      },
+      "quickMonitor": {
+        "singular": "Quick Monitor",
+        "description": "CNC machine interconnection add-on (separate Product Family)."
+      }
+    },
+
+    "offer": {
+      "offer": {
+        "singular": "Offer",
+        "plural":   "Offers",
+        "code":     "Offer Code",
+        "status": {
+          "DRAFT":            "Draft",
+          "PENDING_APPROVAL": "Pending Approval",
+          "CONFIRMED":        "Confirmed"
+        },
+        "statusDescription": {
+          "DRAFT":            "This Offer is still being configured. It can be edited.",
+          "PENDING_APPROVAL": "This Offer requires manager approval before it can be confirmed.",
+          "CONFIRMED":        "This Offer has been confirmed and an Order has been created."
+        }
+      },
+      "order": {
+        "singular": "Order",
+        "plural":   "Orders",
+        "code":     "Order Code",
+        "status": {
+          "CONFIRMED":     "Confirmed",
+          "PDF_GENERATED": "PDF Ready",
+          "NOTIFIED":      "Manager Notified"
+        },
+        "statusDescription": {
+          "CONFIRMED":     "The Order has been confirmed. PDF generation is in progress.",
+          "PDF_GENERATED": "The PDF Document has been generated and is ready to download.",
+          "NOTIFIED":      "The PDF has been emailed to the Sales Manager."
+        }
+      },
+      "configuration": {
+        "singular":  "Configuration",
+        "title":     "Configure Modules",
+        "subtitle":  "Activate the Modules your customer needs. Dependency Rules are checked in real time."
+      },
+      "lineItem": {
+        "singular":  "Line Item",
+        "plural":    "Line Items",
+        "quantity":  "Qty",
+        "lineTotal": "Line Total",
+        "empty":     "No Line Items yet. Activate at least one Module to continue."
+      },
+      "customerHeader": {
+        "singular":        "Customer Header",
+        "companyName":     "Company Name",
+        "address":         "Address",
+        "city":            "City",
+        "contactName":     "Contact Name",
+        "phone":           "Phone",
+        "email":           "Email",
+        "installationDate":"Installation Date",
+        "marketType":      "Market Type",
+        "notes":           "Notes"
+      },
+      "endUserPrice": {
+        "singular": "End-user Price",
+        "tooltip":  "Total price after discount. This is the amount shown to the customer."
+      },
+      "maintenance": {
+        "singular":   "Maintenance",
+        "plural":     "Maintenance",
+        "tooltip":    "Annual support fee: 18% of total List Price, pro-rated from installation month to 31 December.",
+        "months":     "{{count}} month",
+        "months_plural": "{{count}} months",
+        "formula":    "18% × List Price × {{months}}/12"
+      },
+      "marketType": {
+        "singular": "Market Type",
+        "values": {
+          "STAMPISTA":        "Stampista (Mold & Die)",
+          "PRODUZIONE_SERIE": "Produzione Serie (Small-Batch Production)",
+          "LAMIERA":          "Lamiera (Sheet Metal)",
+          "OTHER":            "Other"
+        }
+      },
+      "discount": {
+        "singular":          "Discount",
+        "label":             "Discount (%)",
+        "placeholder":       "0.0",
+        "thresholdWarning":  "A discount of {{value}}% or above requires manager approval before the Order can be confirmed.",
+        "approvalRequired":  "Approval Required",
+        "approvalNote":      "This Offer will be sent to the Sales Manager for approval. You will not be able to edit it until a decision is made."
+      },
+      "actions": {
+        "create":             "New Offer",
+        "confirm":            "Confirm Offer",
+        "addLineItem":        "Add Module",
+        "removeLineItem":     "Remove",
+        "updateDiscount":     "Apply Discount",
+        "resendNotification": "Resend Notification",
+        "downloadPdf":        "Download PDF"
+      }
+    },
+
+    "delivery": {
+      "pdfDocument": {
+        "singular":    "PDF Document",
+        "plural":      "PDF Documents",
+        "generating":  "Generating PDF…",
+        "ready":       "PDF Ready",
+        "notAvailable":"PDF not yet available."
+      },
+      "managerNotification": {
+        "singular": "Manager Notification",
+        "sent":     "Notification sent to Sales Manager.",
+        "pending":  "Manager notification pending.",
+        "failed":   "Notification failed. You can resend it below."
+      }
+    },
+
+    "nav": {
+      "offers":          "Offers",
+      "newOffer":        "New Offer",
+      "catalogue":       "Catalogue",
+      "orders":          "Orders",
+      "productFamilies": "Product Families",
+      "modules":         "Modules",
+      "dependencyRules": "Dependency Rules",
+      "settings":        "Settings"
+    },
+
+    "common": {
+      "empty": {
+        "headline":    "Nothing here yet.",
+        "description": "Start by creating a new item."
+      },
+      "error": {
+        "headline":    "Something went wrong.",
+        "description": "We could not complete the request. Please try again.",
+        "retry":       "Try Again",
+        "notFound":    "The page you are looking for does not exist.",
+        "validation":  "Please correct the errors below before continuing."
+      },
+      "loading":   "Loading…",
+      "saving":    "Saving…",
+      "save":      "Save",
+      "cancel":    "Cancel",
+      "confirm":   "Confirm",
+      "back":      "Back",
+      "next":      "Next",
+      "close":     "Close",
+      "download":  "Download",
+      "send":      "Send",
+      "edit":      "Edit",
+      "delete":    "Delete",
+      "view":      "View",
+      "required":  "Required",
+      "optional":  "Optional",
+      "currency":  "EUR",
+      "dateFormat":"DD/MM/YYYY"
+    }
+  }
+}
