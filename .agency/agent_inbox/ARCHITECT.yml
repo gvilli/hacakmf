@@ -1,0 +1,13 @@
+# Code Red — Pentest HIGH-01 (CORS) — 2026-03-25
+# Siehe: docs/PENTEST_2026-03-25.md, .agency/workflows/emergency_hotfix.md
+
+alert: security_hotfix
+severity: high
+summary: >
+  CORS erlaubte reflektierte Origin mit credentials=true (FastAPI/Starlette).
+  Hotfix-Branch: CORS_ALLOWLIST — explizite Origins via CORS_ORIGINS; Production
+  startet ohne gesetzte Liste nicht mehr.
+actions_required:
+  - Review Merge / Peer Review (QA oder zweiter Dev)
+  - Nach Deploy 30 Min Monitoring
+  - Post-Mortem: Auth-Backlog MED-01 priorisieren

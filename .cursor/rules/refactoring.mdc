@@ -1,0 +1,77 @@
+---
+description: Refactoring contract. Load whenever the task mentions refactor, extract method, reduce complexity, rename, strangler, hotspot, code smell, cleanup.
+alwaysApply: false
+---
+
+# Refactoring — Contract & Flow
+
+On-demand guide. For *every* task with refactor character, **first** read [refactoring_rules.md](mdc:.agency/rules/refactoring_rules.md) in full, then act.
+
+## Is This a Refactor?
+
+Yes, if any of the following applies:
+
+- Splitting / renaming / moving an existing function **without** changing behavior.
+- Exceeding or falling below the cognitive/cyclomatic/LOC thresholds from [complexity_budget.md](mdc:.agency/rules/complexity_budget.md).
+- Extracting duplicated code.
+- Modernizing legacy code (pattern change, library swap).
+- Reducing a hotspot from SonarQube × git churn.
+
+No (→ different task type):
+
+- New feature or behavior change → `type:feat` / `type:fix` + ADR on API break.
+- Pure autoformat → `type:chore` (separate commit/PR).
+- Dead-code removal → `type:chore`.
+
+## Mandatory Steps (Order Matters)
+
+1. **Check legitimation** ([refactoring_rules.md §2.1](mdc:.agency/rules/refactoring_rules.md)) — hotspot map, Scout Rule, or a ticket/ADR. No ad-hoc refactor.
+2. **Coverage check:** is the touched area ≥ 70 % tested? No → **first** write pinning tests (pair with `03_TEST_DEV`), **then** refactor.
+3. **Plan mode** when > 1 commit or > 1 file: `backend/docs/plan_refactor_*.md` or `frontend/docs/plan_refactor_*.md` with baseline metrics, Fowler-move list, expected deltas, abort criteria. Wait for `00_ARCHITECT` "GO".
+4. **Baseline metrics:** SonarQube scan before the first commit. Note the numbers for PR template §6.
+5. **Micro-steps**:
+   - One commit = **one** Fowler move (Extract Method, Inline Variable, Replace Conditional with Polymorphism, …).
+   - Commit message: `refactor(<scope>): <move-name> <target>` (e.g. `refactor(pricing): extract method calculateMargin`).
+   - Tests green after **each** commit.
+   - Diff ≤ ~300 LOC net per PR. Larger → Strangler Pattern.
+6. **Post-metrics** collected and entered into PR template §6's delta table. At minimum: cognitive complexity, cyclomatic, file LOC, duplicated %, coverage %.
+7. **Mutation score**: ≥ 60 % on changed modules (`mutmut` / `stryker`). Exception for pure rename/move with justification.
+8. **Performance check**: if a hot path is affected, p95 measurement vs. baseline. Regression ≤ 5 %.
+9. **PR type `type:refactor`**, no feature mixes. Review by `04_QA_ENGINEER` + area owner.
+
+## Common Fowler Moves (Choose Deliberately Before Typing)
+
+- **Extract Method** — when a function > 50 LOC or cognitive > 15.
+- **Inline Variable / Inline Method** — when an indirection confuses more than it helps.
+- **Replace Conditional with Polymorphism** — when `if` / `match` switches on type.
+- **Decompose Conditional** — complex `if` condition → named predicate function.
+- **Replace Magic Number with Symbolic Constant** — every number outside {0, 1} is suspect.
+- **Introduce Parameter Object / DTO** — when > 5 parameters.
+- **Move Function / Move Field** — when cohesion ends up in the wrong module.
+- **Strangler Fig** — for large rewrites (see [refactoring_rules.md §4](mdc:.agency/rules/refactoring_rules.md)).
+
+## Prohibitions
+
+- Big-bang rewrite of a file in one PR.
+- Refactor + feature in the same commit/PR.
+- Autoformat + logic change in the same commit.
+- `# NOSONAR` / `@ts-ignore` instead of a fix.
+- Behavior break without ADR + SemVer bump.
+
+## Metric Delta Table (Template for PR §6)
+
+```markdown
+| Metric | Before | After | Δ |
+|---|---|---|---|
+| Cognitive complexity (max. function) | | | |
+| Cyclomatic complexity (max. function) | | | |
+| File LOC (max.) | | | |
+| Duplicated lines % | | | |
+| Coverage % | | | |
+| Mutation score % (changed modules) | | | |
+```
+
+## When the User Just Says "Clean This Up"
+
+- **Do not start typing.** Respond first with: (a) hotspot assessment, (b) coverage status, (c) proposed Fowler moves, (d) scope boundary, (e) request for plan-mode go.
+- Execute only after confirmation or plan approval.

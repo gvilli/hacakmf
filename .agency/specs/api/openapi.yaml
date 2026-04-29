@@ -1,0 +1,256 @@
+openapi: 3.1.0
+info:
+  title: Agency Blueprint Restaurant API
+  version: 0.2.0
+  description: |
+    REST API aligned with `frontend/src/lib/api/fetchers.ts` (Strangler-Pattern).
+    Live schema: `{BACKEND_URL}/openapi.json` (FastAPI).
+
+servers:
+  - url: http://localhost:8000
+    description: Local backend
+  - url: http://backend:8000
+    description: Docker Compose (internal)
+
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: health
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /api/v1/venue:
+    get:
+      summary: Demo venue (by slug)
+      operationId: getVenue
+      parameters:
+        - name: slug
+          in: query
+          schema:
+            type: string
+            default: zur-alten-muehle
+      responses:
+        "200":
+          description: Venue
+        "404":
+          description: Not found
+
+  /api/v1/tables:
+    get:
+      summary: Floor tables for a venue
+      operationId: listTables
+      parameters:
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Array of tables (JSON list)
+
+  /api/v1/reservations:
+    get:
+      summary: Reservations for a venue (with nested guest/table when loaded)
+      operationId: listReservations
+      parameters:
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Array of reservations
+
+  /api/v1/guests:
+    get:
+      summary: Guest profiles (non-deleted)
+      operationId: listGuests
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Array of guests
+
+  /api/v1/waitlist:
+    get:
+      summary: Waitlist entries for a venue
+      operationId: listWaitlist
+      parameters:
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Array of waitlist entries
+
+  /api/v1/reservations/{reservation_id}/status:
+    patch:
+      summary: Update reservation status; returns full reservation list for venue
+      operationId: patchReservationStatus
+      parameters:
+        - name: reservation_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  description: One of pending, confirmed, seated, completed, cancelled, noshow
+      responses:
+        "200":
+          description: Full reservations list for venue
+        "404":
+          description: Reservation or venue not found
+        "422":
+          description: Invalid status
+
+  /api/v1/waitlist/{entry_id}/notify:
+    patch:
+      summary: Mark waitlist entry notified (mock parity)
+      operationId: notifyWaitlistEntry
+      parameters:
+        - name: entry_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full waitlist for venue
+
+  /api/v1/waitlist/{entry_id}/assign:
+    patch:
+      summary: Mark waitlist entry seated
+      operationId: assignWaitlistEntry
+      parameters:
+        - name: entry_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full waitlist for venue
+
+  /api/v1/waitlist/{entry_id}/remove:
+    patch:
+      summary: Cancel waitlist entry
+      operationId: removeWaitlistEntry
+      parameters:
+        - name: entry_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: venue_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: slug
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Full waitlist for venue

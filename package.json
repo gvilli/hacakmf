@@ -1,0 +1,14 @@
+{
+  "name": "agency-blueprint",
+  "private": true,
+  "description": "Agency Blueprint — agentic AI template. The frontend/ scaffold is created live in Phase 5 of the hackathon; these pass-through scripts start working once frontend/package.json exists.",
+  "scripts": {
+    "dev": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "start": "npm run start --prefix frontend",
+    "lint": "npm run lint --prefix frontend",
+    "type-check": "npm run type-check --prefix frontend",
+    "test": "npm run test --prefix frontend",
+    "test:watch": "npm run test:watch --prefix frontend"
+  }
+}

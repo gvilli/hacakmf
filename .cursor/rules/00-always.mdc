@@ -1,0 +1,50 @@
+---
+description: Universal guardrails — always active. Proxy to AGENTS.md and the Architectural Laws.
+alwaysApply: true
+---
+
+# Always Active: Agency Blueprint Guardrails
+
+The authoritative entry point is [AGENTS.md](mdc:AGENTS.md). Read it **before** any non-trivial change.
+
+## Required Sources (Single Source of Truth)
+
+- **Laws:** [.agency/rules/architectural_laws.md](mdc:.agency/rules/architectural_laws.md)
+- **Definition of Done:** [.agency/rules/definition_of_done.md](mdc:.agency/rules/definition_of_done.md)
+- **Current state:** [.agency/memory/context.md](mdc:.agency/memory/context.md)
+- **ADRs:** [.agency/memory/decisions.md](mdc:.agency/memory/decisions.md)
+- **Roles:** [.agency/roles/](mdc:.agency/roles)
+- **Workflows:** [.agency/workflows/](mdc:.agency/workflows)
+- **Skills (procedural SOPs):** [.cursor/skills/README.md](mdc:.cursor/skills/README.md)
+
+## Hard Laws (short form)
+
+1. **Separation of Concerns** — router <10 lines of logic, business logic in services, DB in the repository.
+2. **Explicit > Implicit** — typing mandatory. `Any` / `any` forbidden.
+3. **Performance First** — no N+1 queries, pagination mandatory, indexes on filter columns.
+4. **Security by Design** — validate input (Zod/Pydantic), encode output, least privilege.
+5. **Scout Rule** — leave cleaner than you found it, but no unrequested rewrite.
+6. **Spec-First** — no code without the `phase1-spec-frozen` tag (see `spec_phase_dod.md`).
+7. **Plan-Mode TDD** — plan with a test table + negative paths **before** implementation, obtain ARCHITECT "GO".
+8. **Observability Required** — `structlog` / structured `console.error`, stable error codes from `core.feature`.
+9. **Complexity Budget** — numbers in `.agency/rules/complexity_budget.md`; exceeding = reject without an ADR.
+
+## Absolute Prohibitions
+
+- `any` / `Any` in production code.
+- `print()` / `console.log()` in main code.
+- Hardcoded secrets, credentials, tokens.
+- Business logic in routers/controllers (>10 lines).
+- `NOSONAR` / `# noqa` without a justification comment.
+- Feature and refactor changes in the same PR.
+- UUIDs / internal IDs in visible UI text.
+- DB queries inside loops (N+1).
+
+## Agentic Etiquette
+
+- **Tools are the truth.** Ruff, ESLint, SonarQube overrule gut feeling.
+- **Inbox instead of guessing.** Ambiguity → message to `00_ARCHITECT` via `.agency/agent_inbox/`.
+- **ADR required** for architecture / budget / stack decisions → `.agency/memory/decisions.md`.
+- **Glossary compliance** — new domain terms go into `specs/glossary.md` first.
+
+**Source hierarchy on conflict:** `architectural_laws.md` > `definition_of_done.md` > role > workflow > ADR > `.cursor/skills/*` > `AGENTS.md`.

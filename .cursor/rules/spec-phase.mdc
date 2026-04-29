@@ -1,0 +1,76 @@
+---
+description: Spec-phase guardrails (Phase 1, Law 6). Auto-attached to specs/**, research/**, and v0/**.
+globs:
+  - specs/**/*
+  - research/**/*
+  - v0/**/*
+alwaysApply: false
+---
+
+# Spec Phase — Guardrails (Phase 1)
+
+Anchored in [architectural_laws.md §6](mdc:.agency/rules/architectural_laws.md). Full DoD in [spec_phase_dod.md](mdc:.agency/rules/spec_phase_dod.md). Roles: [09_PRODUCT_OWNER](mdc:.agency/roles/09_PRODUCT_OWNER.md), [11_DOMAIN_RESEARCHER](mdc:.agency/roles/11_DOMAIN_RESEARCHER.md), [12_BDD_ANALYST](mdc:.agency/roles/12_BDD_ANALYST.md), [00_ARCHITECT](mdc:.agency/roles/00_ARCHITECT.md), [04_QA_ENGINEER](mdc:.agency/roles/04_QA_ENGINEER.md).
+
+## Required State Before Any Work Here
+
+- Check phase status in [context.md](mdc:.agency/memory/context.md) (fields "Phase" + "Phase tag").
+- Is `phase1-spec-frozen` **set**? → changes to the 7 artifacts are **ADR-required** ([decisions.md](mdc:.agency/memory/decisions.md)).
+- Is it **not** set? → Phase 1 is still running; the goal is completion of the 7 mandatory artifacts. No v0 prompt, no backend scaffold.
+
+## The 7 Mandatory Artifacts (Short Check)
+
+| # | File | Owner | Hard Criterion |
+|---|---|---|---|
+| 1 | `specs/north_star.md` | `PRODUCT_OWNER` | **Exactly 2 sentences**, **no** technology words |
+| 2 | `research/sources.md` | `DOMAIN_RESEARCHER` | ≥ 5 entries, split into *internal* / *external* |
+| 3 | `research/findings.md` | `DOMAIN_RESEARCHER` | 3 sections (competition / friction / language), **every statement** has an evidence anchor, max. 1 page |
+| 4 | `specs/glossary.md` | `DOMAIN_RESEARCHER` + `ARCHITECT` | Mermaid context map (≥ 2 bounded contexts) + 10–15 terms with definition, context, rejected synonyms |
+| 5 | `specs/prd.md` | `PRODUCT_OWNER` | Scope / out-of-scope / 3 core flows / ≥ 3 open questions. Scope references **only** glossary terms |
+| 6 | `specs/openapi.yaml` | `ARCHITECT` | All endpoints of the 3 core flows (happy + error), `components/schemas` complete, **Spectral green** |
+| 7 | `specs/acceptance/core.feature` | `BDD_ANALYST` | ≥ 2 scenarios (happy + realistic negative), **no** implementation details, **exclusively** glossary vocabulary |
+
+Detail criteria: [spec_phase_dod.md §1](mdc:.agency/rules/spec_phase_dod.md).
+
+## Prohibitions in Phase-1 Artifacts
+
+- **Technology words** in `north_star.md` (no "Next.js", "PostgreSQL", "FastAPI" — business-only).
+- **Statements without an evidence anchor** in `research/findings.md` (URL, ticket ID, file:line — otherwise delete).
+- **Implementation details** in `core.feature` (no "the system calls the database", no SQL, no framework names).
+- **New domain terms in code or tests that are not in the glossary** — the blueprint requires: **glossary first**, then everywhere else.
+- **Spectral-red** `openapi.yaml` — no green run, no release.
+
+## Sign-Off Chain (Before Tagging)
+
+1. Author sign-off per artifact → entry in [decisions.md](mdc:.agency/memory/decisions.md) as "Phase 1 released".
+2. `04_QA_ENGINEER` checks the 7 artifacts against the criteria above and sets the final tick.
+3. `09_PRODUCT_OWNER` confirms in `decisions.md`: *Phase-1 scope confirmed, Phase 2 may start.*
+4. Set the tag:
+
+   ```bash
+   git tag phase1-spec-frozen
+   git push --tags
+   ```
+
+## After the Tag
+
+- **Every** change to the 7 artifacts = ADR required.
+- New domain terms still go **first** into `glossary.md` (language law from Law 6).
+- Changes to acceptance in `core.feature` break contract tests → separate ticket + `03_TEST_DEV` review.
+
+## Stretch Goal (Nice to Have)
+
+- Red contract-test stubs under `backend/tests/contract/` via `pytest-bdd --generate-missing`. Not a blocker, but a strong accelerator for Phase 3.
+
+## Typical Reject Reasons
+
+- `north_star.md` > 2 sentences or names a technology.
+- `findings.md` contains a statement without a link/anchor.
+- `glossary.md` has < 10 or > 15 terms.
+- `prd.md` scope references terms not in the glossary.
+- `openapi.yaml` Spectral-red.
+- `core.feature` mentions "API", "route", "query", or a framework.
+- Only 1 scenario (no negative path) in `core.feature`.
+
+## "90 % Are Done"
+
+Is not a phase close. Phase 1 is **binary** — either all 7 artifacts are green and `phase1-spec-frozen` is set, or Phase 1 is still running. No v0 code, no backend scaffold, no "we'll catch up on the Gherkins later".

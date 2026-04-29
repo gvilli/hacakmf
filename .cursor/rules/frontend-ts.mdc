@@ -1,0 +1,95 @@
+---
+description: Frontend TypeScript guardrails (Next.js App Router, React, shadcn/ui, Tailwind, TanStack Query). Auto-attached to TS/TSX.
+globs:
+  - frontend/**/*.ts
+  - frontend/**/*.tsx
+alwaysApply: false
+---
+
+# Frontend TypeScript — Guardrails
+
+Sources (SSOT): [architectural_laws.md](mdc:.agency/rules/architectural_laws.md), [tech_stack_rules.md](mdc:.agency/rules/tech_stack_rules.md), [02_FRONTEND](mdc:.agency/roles/02_FRONTEND.md), [complexity_budget.md](mdc:.agency/rules/complexity_budget.md).
+
+## Stack (Mandatory)
+
+- **Next.js (App Router)**, **TypeScript strict**, **shadcn/ui + lucide-react**, **Tailwind CSS**, **TanStack Query** (React Query) for server state.
+- Tests: **Vitest** + React Testing Library (unit/hook), Playwright only for critical E2E paths.
+
+## Typing (Law 2)
+
+- **`any` forbidden** (ESLint `@typescript-eslint/no-explicit-any`). Alternatives: concrete type, generic, `unknown` + narrowing, `zod` schema.
+- **Strict mode** enabled in `tsconfig.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
+- DTOs at the API boundary are validated with **Zod** schemas (client-side runtime safety).
+- No `@ts-ignore` or `@ts-expect-error` without a justification comment.
+
+## Component Boundaries (Law 1)
+
+- **Dumb vs. smart** clearly separated: presentation components in `components/ui/`, data-binding containers in `features/<domain>/`.
+- **No logic in UI.** Calculations, mapping, filtering belong in **hooks** (`hooks/`) or **utility modules** (`lib/`), not in the JSX body.
+- **Server components vs. client components**: default is server. `"use client"` only when state/effects/event handlers are required.
+- Component size ≤ **150 LOC** (guideline above the file LOC budget), otherwise split.
+
+## State Management
+
+- **Local:** `useState` / `useReducer` — for UI toggles and forms.
+- **Server:** **TanStack Query** (`useQuery`, `useMutation`) — **mandatory** for anything coming from the backend. Query keys are structured (`['bookings', { tenantId, range }]`).
+- **Global client state:** Zustand / Jotai — only with justification. Avoid "global memo out of convenience".
+
+## Data-Fetching Rules
+
+- No `fetch` directly inside components. API layer under `lib/api/` (typed clients) + query hooks under `features/<domain>/queries/`.
+- **Loading, error, and empty states** are mandatory at every query render (no "silent fallback").
+- **Revalidation strategy** explicit (stale time, refetch on focus) — don't copy defaults blindly.
+
+## Leaky Abstractions (Law 4 / QA reject)
+
+- **UUIDs / internal IDs never in visible UI text.** They may live in `data-*` attributes and `href`s.
+- Display identifiers are domain terms (`customer_number`, `reservation_code`) — from [glossary.md](mdc:specs/glossary.md).
+- Error codes (Law 8) appear in toasts **mapped to localized text**, not as raw codes.
+
+## Security (Law 4)
+
+- **Inputs**: Zod schemas at form boundaries (react-hook-form + zod resolver).
+- **XSS**: no `dangerouslySetInnerHTML` without an explicit sanitize review (DOMPurify) and a justification comment.
+- **Secrets**: never in client bundles. `NEXT_PUBLIC_*` is **public** — treat it consciously.
+- **Auth tokens**: only in `httpOnly` cookies, never in `localStorage`.
+
+## Accessibility & Styling
+
+- **shadcn/ui** as the base — don't override it tastelessly. Tokens via Tailwind theme, not inline styles.
+- **Keyboard navigation** for every interactive component (tab order, visible focus ring).
+- **aria attributes** appropriate to roles; `lucide-react` icons get `aria-label` when semantically meaningful.
+- **Dark/light mode** via Tailwind theme tokens, not class switches in components.
+
+## Observability (Law 8)
+
+- Error logging: **structured** `console.error('error_code', { context })` — not bare `console.error(err)`.
+- No `console.log()` in main code (ESLint `no-console`, with an exception only for `error`/`warn`).
+
+## Complexity Budget (Law 9)
+
+Values: [complexity_budget.md](mdc:.agency/rules/complexity_budget.md). Common causes in the frontend:
+
+- JSX with a lot of conditional rendering → **Extract Component** or **Render Map**.
+- `useEffect` with a long dependency list → split, or move logic into TanStack Query / memo.
+- Hooks > 50 LOC → split into specialized hooks.
+- Nesting > 3 → early return / guard clauses.
+
+## ESLint Highlights (mandatory)
+
+- `@typescript-eslint/no-explicit-any`.
+- `react-hooks/exhaustive-deps` — exact deps, no omissions.
+- `react-hooks/rules-of-hooks`.
+- `import/max-dependencies` (fan-out budget).
+- `max-lines-per-function`, `max-lines`, `complexity`, `max-depth`, `max-params`.
+- `security/detect-non-literal-fs-filename`, `security/detect-object-injection` on server actions.
+
+## Prohibitions (short form)
+
+- `any`, `as any`.
+- `console.log` in main code.
+- `dangerouslySetInnerHTML` without sanitize + comment.
+- Business logic in the JSX body.
+- UUIDs in visible text.
+- Auth tokens in `localStorage`.
+- TanStack Query bypassed (fetch directly in a component).

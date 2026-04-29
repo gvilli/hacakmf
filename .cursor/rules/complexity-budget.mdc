@@ -1,0 +1,48 @@
+---
+description: Complexity Budget gates (Law 9) — hard upper bounds for every source file in backend/ and frontend/.
+globs:
+  - backend/**/*.py
+  - frontend/**/*.ts
+  - frontend/**/*.tsx
+alwaysApply: false
+---
+
+# Complexity Budget — Hard Gates
+
+Anchored in [architectural_laws.md §9](mdc:.agency/rules/architectural_laws.md). Full specification in [complexity_budget.md](mdc:.agency/rules/complexity_budget.md). Refactor contract in [refactoring_rules.md](mdc:.agency/rules/refactoring_rules.md).
+
+## Thresholds (Reject on Exceedance)
+
+| Metric | Budget | Tool |
+|---|---|---|
+| Cognitive complexity per function | ≤ 15 | SonarQube `S3776`, Ruff |
+| Cyclomatic complexity per function | ≤ 10 | Ruff `C901`, ESLint `complexity` |
+| Function LOC | ≤ 50 | SonarQube `S138`, ESLint `max-lines-per-function` |
+| File LOC | ≤ 400 | SonarQube `S104`, ESLint `max-lines` |
+| Parameters per function | ≤ 5 | Ruff `PLR0913`, ESLint `max-params` |
+| Nesting depth | ≤ 3 | Ruff `PLR1702`, ESLint `max-depth` |
+| Imports per file (fan-out) | ≤ 20 | SonarQube, ESLint `import/max-dependencies` |
+| Duplicated lines % (changed files) | ≤ 3 % | SonarQube |
+| Coverage % on new code | ≥ 70 % | SonarQube / pytest-cov / Vitest |
+| Mutation score % (on `type:refactor`) | ≥ 60 % | mutmut / stryker |
+
+Each bound is binding **individually**, not only in aggregate.
+
+## Behavior When Writing
+
+- Check **mentally** against the budgets before proposing a code block.
+- If a new function would reach cognitive complexity ≥ 12, propose a split **immediately** (Extract Method, early return, lookup table, Strategy/polymorphism).
+- When editing a file that is already over budget: **reduce** complexity (Scout Rule §9) — at least one notch. Never raise it silently.
+- Reporting an over-budget result to the user? State **number + metric** ("cognitive 17 > 15") and propose two concrete reduction moves.
+
+## Exception Process
+
+- No exception without an ADR in [decisions.md](mdc:.agency/memory/decisions.md) (type "Complexity Budget exception").
+- Required fields: budget type, actual vs. budget, rationale, reduction plan, expiry date (max. 2 sprints).
+- `# NOSONAR` / `# noqa` **does not replace an ADR** — such comments are only admissible for documented false positives and need an inline justification.
+
+## Coupling to the PR Template
+
+- PR template §3 (Laws) → tick the Law 9 checkbox.
+- PR template §6 (refactor metrics) → before/after table mandatory on `type:refactor`.
+- Missing table on `type:refactor` = auto-reject by `04_QA_ENGINEER`.

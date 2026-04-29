@@ -1,0 +1,78 @@
+---
+description: Backend Python guardrails (FastAPI, SQLAlchemy async, Ruff, structlog). Auto-attached to Python files.
+globs:
+  - backend/**/*.py
+alwaysApply: false
+---
+
+# Backend Python — Guardrails
+
+Sources (SSOT): [architectural_laws.md](mdc:.agency/rules/architectural_laws.md), [tech_stack_rules.md](mdc:.agency/rules/tech_stack_rules.md), [01_BACKEND](mdc:.agency/roles/01_BACKEND.md), [complexity_budget.md](mdc:.agency/rules/complexity_budget.md).
+
+## Stack (Mandatory)
+
+- **Python 3.12+**, **FastAPI**, **SQLAlchemy (async)**, **Pydantic v2**, **`structlog`** (JSON outside dev), **Ruff** as linter.
+- Tests: `pytest` + `pytest-asyncio`, API tests with `starlette.testclient.TestClient`. Details: [automated_testing.md](mdc:.agency/workflows/automated_testing.md).
+
+## Layering (Law 1)
+
+- **Router** (`app/api/`) — HTTP only: status codes, headers, request parsing. **<10 lines of business logic** per endpoint. No DB calls.
+- **Service** (`app/services/`) — all business logic. Works with Pydantic schemas / domain models, has no knowledge of `Request` objects.
+- **Repository / ORM** (`app/repositories/`, `app/models/`) — encapsulates the DB. No business rules.
+
+A violation ("fat controller", DB call in the router, business rule in the model) → auto-reject by `04_QA_ENGINEER`.
+
+## Typing (Law 2)
+
+- **`Any` forbidden** (Ruff `ANN401`). Alternatives: concrete type, `TypeVar`, `Protocol`, `Literal`, `NewType`.
+- Mandatory type hints on service methods and all public functions.
+- Pydantic models for anything that crosses boundaries (request/response, DTOs, config).
+
+## Performance (Law 3)
+
+- **No N+1.** Async SQLAlchemy with `selectinload` / `joinedload` on relationships that appear in the response. Explain plan when >3 joins.
+- **Pagination mandatory** on list endpoints (limit/offset or cursor). No open list APIs.
+- **Indexes** on every filter / sort / join column.
+- Async is **default** — synchronous I/O only with justification.
+
+## Security (Law 4)
+
+- **Input**: Pydantic schema at the router boundary. No raw `dict[str, Any]`.
+- **Output**: Pydantic response models; never serialize ORM instances directly (leaky abstraction).
+- **Secrets**: from env (Pydantic `BaseSettings`) — never hardcoded. Ruff `S105` blocks.
+- **SQL**: only via the ORM or explicitly parameterized queries. String concatenation in SQL = reject.
+- **Auth**: route decorators / Depends with explicit scopes. No "open by default".
+
+## Observability (Law 8)
+
+- `structlog.get_logger()` — never `print()`. Logger name = module path, events as structured keywords (`logger.info("booking_created", booking_id=...)`).
+- Errors carry **stable string codes** from [core.feature](mdc:specs/acceptance/core.feature) (e.g. `capacity_exceeded`) — identical in the API response, logs, and tests.
+- Exception handlers map domain errors to HTTP — never raw stack traces to the client.
+
+## Complexity Budget (Law 9)
+
+Values in [complexity_budget.md](mdc:.agency/rules/complexity_budget.md). Common violations in Python:
+
+- Function > 50 LOC → Extract Method.
+- Cognitive Complexity > 15 → dissolve deeply nested ifs (early return, polymorphism, lookup table).
+- > 5 parameters → Pydantic DTO or dataclass.
+- Nesting > 3 → early-return pattern, validator pipeline.
+- Ruff codes that are sharp here: `C901`, `PLR0912`, `PLR0913`, `PLR0915`, `PLR1702`.
+
+## Ruff Highlights (mandatory)
+
+- **S105** — hardcoded passwords.
+- **B006** — mutable default args.
+- **F401** — unused imports in new code.
+- **ANN\*** — missing / too-wide annotations.
+- **ASYNC\*** — correct async usage (e.g. no blocking I/O in async context).
+- **SIM\*** — simplification (often suggests cognitive-complexity reductions).
+
+## Prohibitions (short form)
+
+- `Any`, `object` as a typing escape hatch.
+- `print()`, `logging.basicConfig()` in main code.
+- DB queries inside loops (N+1).
+- `# noqa` / `# NOSONAR` without a justification comment.
+- Business logic in routers.
+- `os.environ[...]` directly (use `Settings`).

@@ -1,0 +1,61 @@
+{
+  "_schema_version": "1.0",
+  "_owner": "14_CHIEF_OF_STAFF",
+  "_notes": [
+    "Single Source of Truth fuer die Daily/Weekly-Cadence. Aenderungen an den Trigger-Feldern sind ADR-pflichtig (siehe memory/decisions.md).",
+    "Der Daily-Close-Out ist das einzige wiederkehrende Ritual. Der Weekly-Recap ist KEIN eigenes Ritual, sondern eine bedingte zweite Phase des Daily-Runs.",
+    "Kein scheduled_weekday: das Weekly rollt — naechste Faelligkeit ergibt sich aus days_since_last + soft_override."
+  ],
+
+  "daily": {
+    "last_run": null,
+    "last_file": null,
+    "runs_since_weekly": 0
+  },
+
+  "weekly": {
+    "last_run": null,
+    "last_file": null,
+    "last_iso_week": null
+  },
+
+  "weekly_triggers": {
+    "hard": {
+      "min_days_since_last": 7,
+      "max_days_since_last": 10,
+      "_comment_hard": "min_days: normale Faelligkeit. max_days: Hard-Cap, Weekly wird zwingend erzeugt, damit nichts schleift."
+    },
+    "soft_override": {
+      "min_days_for_override": 5,
+      "signals": [
+        "hotfix_merged_since_last",
+        "quality_gate_red_streak_gte_2",
+        "adr_added_since_last",
+        "phase_transition_tag_pushed",
+        "cve_high_age_days_gte_7",
+        "sprint_end_tag_pushed"
+      ],
+      "_comment_soft": "Jedes Signal darf ein vorzeitiges Weekly ausloesen, sobald min_days_for_override erreicht ist."
+    }
+  },
+
+  "shadow_mode": {
+    "active": true,
+    "deactivate_on_or_after": "2026-05-08",
+    "_comment": "Aktiv fuer die ersten 14 Tage nach Einfuehrung. Im Shadow-Mode schreibt der CHIEF OF STAFF keine Daily/Weekly-Files, sondern gibt den Entwurf nur als Vorschlag aus. Mensch bestaetigt manuell. Abschaltung durch Setzen von active=false (ADR-pflichtig)."
+  },
+
+  "harvester": {
+    "script_path": "scripts/daily-harvest.sh",
+    "draft_output_glob": "memory/daily/_harvest_YYYY-MM-DD.json",
+    "retention_days": 30,
+    "_comment_retention": "Harvester-JSONs werden nach 30 Tagen automatisch aufgeraeumt; Daily-/Weekly-Markdowns bleiben permanent im Repo."
+  },
+
+  "paths": {
+    "daily_dir": "memory/daily",
+    "weekly_dir": "memory/weekly",
+    "decisions": "memory/decisions.md",
+    "context": "memory/context.md"
+  }
+}
