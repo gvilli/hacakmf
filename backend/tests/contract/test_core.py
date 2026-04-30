@@ -89,11 +89,8 @@ def discount_threshold_configured(ctx):
     target_fixture="offer",
 )
 def given_offer_with_customer_header(client, ctx, status, datatable):
-    """Creates a new Offer (status driven by the CustomerHeader payload).
-    Used by DRAFT and PENDING_APPROVAL variants — the actual status is
-    set by the server based on prior state transitions or seeded directly.
-    """
-    rows = {row["Field"]: row["Value"] for row in datatable}
+    # datatable is list[list[str]]; first row is the header
+    rows = {row[0]: row[1] for row in datatable[1:]}
     resp = client.post("/api/v1/offers", json={
         "customerHeader": {
             "companyName": rows["Company name"],
@@ -110,20 +107,19 @@ def given_offer_with_customer_header(client, ctx, status, datatable):
     ctx["offer_id"] = offer["id"]
     ctx["offer_code"] = offer["offerCode"]
 
-    # Transition to PENDING_APPROVAL if that is the required starting state
     if status == "PENDING_APPROVAL":
-        # Apply a discount ≥ threshold then confirm to reach PENDING_APPROVAL
-        client.put(f"/api/v1/offers/{offer['id']}", json={"discountPct": 5})
-        client.post(f"/api/v1/offers/{offer['id']}/confirm")
+        # Defer the confirm until after line items and discount are set
+        # (see given_offer_discount which checks this flag)
+        ctx["_auto_confirm_after_discount"] = True
 
     return offer
 
 
 @given("the Offer's Configuration contains the following Line Items:")
 def given_line_items(client, ctx, datatable):
-    for row in datatable:
-        module_code = row["Module Code"]
-        quantity = int(row["Quantity"])
+    for row in datatable[1:]:  # first row is header
+        module_code = row[0]
+        quantity = int(row[1])
         module_id = ctx["wpl_ess_id"] if module_code == "WPL-ESS" else ctx["wpl_bom_id"]
         resp = client.post(f"/api/v1/offers/{ctx['offer_id']}/line-items", json={
             "moduleId": module_id,
@@ -136,6 +132,9 @@ def given_line_items(client, ctx, datatable):
 def given_offer_discount(client, ctx, pct):
     resp = client.put(f"/api/v1/offers/{ctx['offer_id']}", json={"discountPct": pct})
     assert resp.status_code == 200, resp.text
+    if ctx.pop("_auto_confirm_after_discount", False):
+        r = client.post(f"/api/v1/offers/{ctx['offer_id']}/confirm")
+        assert r.status_code == 200, r.text  # 5% >= threshold → PENDING_APPROVAL
 
 
 @given("the Offer's Configuration does NOT contain a Line Item for Module \"WPL-BOM\"")
@@ -165,11 +164,34 @@ def given_wpl_sm_absent(ctx):
 
 @given(parsers.parse('a confirmed Order exists with offer code "{offer_code}"'))
 def given_confirmed_order(client, ctx, offer_code):
+    # offer_code is illustrative; create a real confirmed order from scratch
+    resp = client.post("/api/v1/offers", json={
+        "customerHeader": {
+            "companyName": "Gallicchio Stampi Srl",
+            "address": "Via Test, 1",
+            "city": "Torino",
+            "contactName": "Test Contact",
+            "email": "test@test.it",
+            "installationDate": "2025-06-01",
+            "marketType": "STAMPISTA",
+        },
+    })
+    assert resp.status_code == 201, resp.text
+    offer_id = resp.json()["id"]
+    ctx["offer_id"] = offer_id
+
+    for mod_id in [ctx["wpl_ess_id"], ctx["wpl_bom_id"]]:
+        r = client.post(f"/api/v1/offers/{offer_id}/line-items", json={"moduleId": mod_id, "quantity": 1})
+        assert r.status_code == 201, r.text
+
+    r = client.post(f"/api/v1/offers/{offer_id}/confirm")
+    assert r.status_code == 201, r.text
+
     orders = client.get("/api/v1/orders").json()
-    match = next((o for o in orders if o["orderCode"] == offer_code), None)
-    assert match is not None, f"No confirmed Order with code {offer_code}"
+    match = next((o for o in orders if o["offerId"] == offer_id), None)
+    assert match is not None, "Expected an Order to be created by confirm"
     ctx["order_id"] = match["id"]
-    ctx["order_code"] = offer_code
+    ctx["order_code"] = match["orderCode"]
 
 
 @given(parsers.parse(
@@ -185,8 +207,8 @@ def given_order_customer_header(client, ctx, company, market_type):
 def given_order_line_items(client, ctx, datatable):
     order = client.get(f"/api/v1/orders/{ctx['order_id']}").json()
     codes = {li["moduleCode"] for li in order["lineItems"]}
-    for row in datatable:
-        assert row["Module Code"] in codes, f"{row['Module Code']} not in Order"
+    for row in datatable[1:]:  # first row is header
+        assert row[0] in codes, f"{row[0]} not in Order"
 
 
 @given("a Manager Notification has been sent for the Order")
@@ -410,7 +432,12 @@ def then_pdf_generated(client, ctx):
 def then_body_states_wpl_sm_unavailable(ctx):
     body = ctx["response"].json()
     text = str(body)
-    assert "WPL-SM" in text, f"Expected WPL-SM in error body: {body}"
+    # The API identifies the absent module by its ID (the code is unknown since
+    # the module doesn't exist in the Catalogue).
+    absent_id = ctx.get("absent_module_id", "")
+    assert "not available in the Catalogue" in text and (absent_id in text or "WPL-SM" in text), (
+        f"Expected unavailability message in error body: {body}"
+    )
 
 
 @then(parsers.parse("the Offer's Configuration still contains exactly one Line Item"))

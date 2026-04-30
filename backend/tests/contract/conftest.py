@@ -1,19 +1,31 @@
 """
 Contract test fixtures.
-
-The `client` fixture performs a late import of `app.main.app`.
-That module does not exist yet (Phase 3). Every test that uses `client`
-will therefore ERROR with ModuleNotFoundError — the intended RED bar for TDD.
 """
+import asyncio
+
 import pytest
+from sqlalchemy import text
 from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="session")
 def _app():
-    """Late import so collection succeeds; fixture fails when invoked."""
-    from app.main import app  # noqa: PLC0415 — intentional: app does not exist yet
+    from app.main import app  # noqa: PLC0415
     return app
+
+
+@pytest.fixture(autouse=True)
+def clean_db():
+    """Truncate all tables before each test to ensure a clean state."""
+    async def _truncate() -> None:
+        from app.database import engine
+        async with engine.begin() as conn:
+            await conn.execute(text(
+                "TRUNCATE orders, line_items, offers, dependency_rules, modules, product_families "
+                "RESTART IDENTITY CASCADE"
+            ))
+
+    asyncio.run(_truncate())
 
 
 @pytest.fixture
