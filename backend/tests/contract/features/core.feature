@@ -1,0 +1,1 @@
+../../../../specs/acceptance/core.feature
